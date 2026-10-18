@@ -12,8 +12,8 @@ class Usuario extends Entity
     protected string $nombre;
     protected string $apellido;
     protected string $rol;
-    protected string|null $email;
-    protected string|null $telefono;
+    protected string $email;
+    protected string $telefono;
     protected bool $activo;
     protected string|null $motivo_baja;
     protected string|null $fecha_baja;
@@ -21,7 +21,7 @@ class Usuario extends Entity
 
     protected function __construct() {}
 
-    public static function create(string $nombre, string $apellido, string $rol, string|null $email, string|null $telefono, string $password, bool $activo = true, string|null $motivo_baja = null, string|null $fecha_baja = null): self
+    public static function create(string $nombre, string $apellido, string $rol, string $email, string $telefono, string $password, bool $activo = true, string|null $motivo_baja = null, string|null $fecha_baja = null): self
     {
         $usuario = new self();
         $usuario->setNombre($nombre);
@@ -54,12 +54,12 @@ class Usuario extends Entity
         $this->rol = $rol;
     }
 
-    public function setEmail(string|null $email): void
+    public function setEmail(string $email): void
     {
         $this->email = $email;
     }
 
-    public function setTelefono(string|null $telefono): void
+    public function setTelefono(string $telefono): void
     {
         $this->telefono = $telefono;
     }
@@ -103,14 +103,14 @@ class Usuario extends Entity
         return $this->rol;
     }
 
-    public function getEmail(): string|null
+    public function getEmail(): string
     {
-        return $this->email ?? null;
+        return $this->email;
     }
 
-    public function getTelefono(): string|null
+    public function getTelefono(): string
     {
-        return $this->telefono ?? null;
+        return $this->telefono;
     }
 
     public function isActivo(): bool

@@ -13,8 +13,8 @@ class PacienteMapper {
         return new CrearPacienteRequest(
             trim($input["nombre"]),
             trim($input["apellido"]),
-            isset($input["email"]) ? trim($input["email"]) : null,
-            isset($input["telefono"]) ? trim($input["telefono"]) : null,
+            trim($input["email"]),
+            trim($input["telefono"]),
             $input["password"]
         );
     }

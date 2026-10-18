@@ -6,7 +6,7 @@ use App\Shared\Validators\NumberValidator;
 
 class PacienteValidator {
 
-    private const CAMPOS_REQUERIDOS = ["nombre", "apellido", "password"];
+    private const CAMPOS_REQUERIDOS = ["nombre", "apellido", "email", "telefono", "password"];
     public static function validarID(string $id) {
         $errors = [];
         if(!NumberValidator::esEnteroPositivo($id)) {
@@ -30,10 +30,6 @@ class PacienteValidator {
             throw new ValidationException($errors);
         }
 
-        if(!isset($input["email"]) && !isset($input["telefono"])) {
-            $errors["contacto"] = "Al menos un dato de contacto (email o teléfono) es obligatorio!";
-        }
-
         if(!is_string($input["nombre"])) {
             $errors["nombre"] = "El nombre debe ser una cadena de texto";
         } elseif(!preg_match("/^[a-zA-Z\sñáéíóúÁÉÍÓÚ]+$/", $input["nombre"])) {
@@ -46,11 +42,11 @@ class PacienteValidator {
             $errors["apellido"] = "El apellido solo puede contener letras y espacios";
         }
 
-        if(isset($input["email"]) && !filter_var($input["email"], FILTER_VALIDATE_EMAIL)) {
+        if(!filter_var($input["email"], FILTER_VALIDATE_EMAIL)) {
             $errors["email"] = "El email no tiene un formato válido";
         }
 
-        if(isset($input["telefono"]) && !preg_match("/^\d{7,15}$/", $input["telefono"])) {
+        if(!preg_match("/^\d{7,15}$/", $input["telefono"])) {
             $errors["telefono"] = "El teléfono debe contener solo dígitos y tener entre 7 y 15 caracteres";
         }
 

@@ -15,8 +15,8 @@ final class CredencialesUsuario
         public readonly int $id,
         public readonly string $nombreCompleto,
         public readonly string $rol,
-        public readonly ?string $email,
-        public readonly ?string $telefono,
+        public readonly string $email,
+        public readonly string $telefono,
         public readonly string $passwordHash,
         public readonly bool $activo,
     ) {}

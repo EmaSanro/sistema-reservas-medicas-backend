@@ -10,17 +10,17 @@ class CrearPacienteRequest {
     #[OA\Property(example: "Perez")]
     private string $apellido;
     #[OA\Property(example: "juanPerez@gmail.com")]
-    private string|null $email;
+    private string $email;
     #[OA\Property(example: "0118574892")]
-    private string|null $telefono;
+    private string $telefono;
     #[OA\Property(example: "JuanP34$")]
     private string $password;
 
-    public function __construct(string $nombre, string $apellido, string|null $email, string|null $telefono, string $password) {
+    public function __construct(string $nombre, string $apellido, string $email, string $telefono, string $password) {
         $this->nombre = $nombre;
         $this->apellido = $apellido;
-        $this->email = $email ?? null;
-        $this->telefono = $telefono ?? null;
+        $this->email = $email;
+        $this->telefono = $telefono;
         $this->password = $password;
     }
 
@@ -32,11 +32,11 @@ class CrearPacienteRequest {
         return $this->apellido;
     }
 
-    public function getEmail(): string|null {
+    public function getEmail(): string {
         return $this->email;
     }
 
-    public function getTelefono(): string|null {
+    public function getTelefono(): string {
         return $this->telefono;
     }
 
