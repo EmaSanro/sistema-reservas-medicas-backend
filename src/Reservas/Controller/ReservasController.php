@@ -43,7 +43,7 @@ class ReservasController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "Filtro no permitido o valor invalido",
-        content: new OA\JsonContent(example:["ERROR" => "Filtro no permitido"])
+        content: new OA\JsonContent(example:["message" => "Filtro no permitido"])
     )]
     public function listar() {
         try {
@@ -84,7 +84,7 @@ class ReservasController extends BaseController {
     #[OA\Response(
         response: 404,
         description: "No hay reservas",
-        content: new OA\JsonContent(example:["ERROR" => "No tienes reservas realizadas"])
+        content: new OA\JsonContent(example:["message" => "No tienes reservas realizadas"])
     )]
     public function obtenerReservasPorUsuarioId() {
         try {
@@ -102,6 +102,7 @@ class ReservasController extends BaseController {
     #[OA\Post(
         path: "/reservas",
         summary: "Realizar una reserva",
+        description: "Cada turno dura 30 minutos. Se rechaza si se superpone con otra reserva confirmada del paciente o del profesional (409) o si cae fuera del horario del consultorio del profesional (422). La fecha no admite segundos.",
         tags: ["Reservas"],
         security: [ ["bearerAuth" => []] ]
     )]
@@ -117,18 +118,18 @@ class ReservasController extends BaseController {
     #[OA\Response(
         response: 404,
         description: "No hay resultado",
-        content: new OA\JsonContent(example:["ERROR" => "No se encontro un profesional con ese id"])
+        content: new OA\JsonContent(example:["message" => "No se encontro un profesional con ese id"])
     )]
     #[OA\Response(
         response: 409,
         description: "Reserva superpuesta",
-        content: new OA\JsonContent(example:["ERROR" => "Este usuario ya tiene una reserva para esa misma fecha"])
+        content: new OA\JsonContent(example:["message" => "Este usuario ya tiene una reserva para esa misma fecha"])
     )]
     public function reservar() {
         try {
             $paciente = $this->usuarioAutenticado();
 
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
+            $input = $this->jsonBody();
             ReservaValidator::validarRequestCrear($input);
     
             $reserva = $this->service->reservar(ReservaMapper::toRequestCrear($input, $paciente->id));
@@ -141,6 +142,7 @@ class ReservasController extends BaseController {
     #[OA\Patch(
         path: "/reservas/{id}",
         summary: "Actualizar una reserva",
+        description: "El admin puede modificar cualquier reserva; el profesional solo las de su agenda. Solo se reprograma una reserva Confirmada. Estados: Confirmada puede pasar a Completada o No asistio (una vez ocurrida) o a Cancelada; Completada y No asistio se pueden corregir entre sí; Cancelada es definitiva.",
         tags: ["Reservas"],
         security: [ ["bearerAuth" => []] ]
     )]
@@ -162,20 +164,20 @@ class ReservasController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "Campos erroneos",
-        content: new OA\JsonContent(example:["ERROR" => "La fecha no puede ser en el pasado"])
+        content: new OA\JsonContent(example:["message" => "La fecha no puede ser en el pasado"])
     )]
     #[OA\Response(
         response: 404,
         description: "No hay resultado",
-        content: new OA\JsonContent(example:["ERROR" => "No se encontro una reserva con ese id"])
+        content: new OA\JsonContent(example:["message" => "No se encontro una reserva con ese id"])
     )]
     public function actualizarReserva(string $id) {
         try {
             ReservaValidator::validarID($id);
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
+            $input = $this->jsonBody();
             ReservaValidator::validarRequestActualizar($input);
 
-            $reservaActualizada = $this->service->actualizarReserva((int) $id, ReservaMapper::toRequestActualizar($input));
+            $reservaActualizada = $this->service->actualizarReserva((int) $id, ReservaMapper::toRequestActualizar($input), $this->usuarioAutenticado());
 
             return $this->jsonResponse(200, $reservaActualizada);
         } catch (\Throwable $e) {
@@ -197,22 +199,22 @@ class ReservasController extends BaseController {
     #[OA\Response(
         response: 200,
         description: "Reserva cancelada!",
-        content: new OA\JsonContent(example:["EXITO" => "Reserva cancelada!"])
+        content: new OA\JsonContent(example:["message" => "Reserva cancelada!"])
     )]
     #[OA\Response(
         response: 400,
         description: "Cancelacion tardia",
-        content: new OA\JsonContent(example:["ERROR" => "Solo se puede cancelar una reserva con Xhs de anticipacion"])
+        content: new OA\JsonContent(example:["message" => "Solo se puede cancelar una reserva con Xhs de anticipacion"])
     )]
     #[OA\Response(
         response: 409,
         description: "La reserva ya fue cancelada o completada",
-        content: new OA\JsonContent(example: ["ERROR" => "La reserva ya fue cancelada!"])
+        content: new OA\JsonContent(example:["message" => "La reserva ya fue cancelada!"])
     )]
     #[OA\Response(
         response: 500,
         description: "Error del servidor",
-        content: new OA\JsonContent(example:["ERROR" => "Error Interno del Servidor!"])
+        content: new OA\JsonContent(example:["message" => "Error Interno del Servidor!"])
     )]
     public function cancelarReserva(string $id) {
         try {
@@ -221,7 +223,7 @@ class ReservasController extends BaseController {
 
             $this->service->cancelarReserva((int) $id, $paciente);
     
-            return $this->jsonResponse(200, ["EXITO" => "Reserva cancelada!"]);
+            return $this->jsonResponse(200, ["message" => "Reserva cancelada!"]);
         } catch (\Throwable $e) {
             ErrorMiddleware::handleException($e);
         }

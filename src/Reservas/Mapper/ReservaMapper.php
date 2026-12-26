@@ -9,18 +9,21 @@ use App\Reservas\DTOs\Response\RespuestaReserva;
 use App\Reservas\Model\Reserva;
 use App\Reservas\Model\ReservaConParticipantes;
 
+use App\Shared\Validators\Reglas;
+use DateTimeImmutable;
+
 class ReservaMapper {
     public static function toRequestCrear(array $input, int $idPaciente): CrearReservaRequest {
         return new CrearReservaRequest(
-            $input["idProfesional"],
+            (int) $input["idProfesional"],
             $idPaciente,
-            $input["fecha_reserva"],
+            self::normalizarFecha($input["fecha_reserva"]),
         );
     }
 
     public static function toRequestActualizar(array $input): ActualizarReservaRequest {
         return new ActualizarReservaRequest(
-            isset($input["fecha_reserva"]) ? $input["fecha_reserva"] : null,
+            isset($input["fecha_reserva"]) ? self::normalizarFecha($input["fecha_reserva"]) : null,
             isset($input["estado"]) ? $input["estado"] : null
         );
     }
@@ -34,14 +37,26 @@ class ReservaMapper {
         );
     }
 
-    public static function fromRequestActualizar(Reserva $reserva, ActualizarReservaRequest $request): Reserva {
+    /**
+     * Aplica el patch a traves de las operaciones de la entidad, que son las
+     * que conocen las reglas (que estados admiten cambios y hacia donde).
+     */
+    public static function fromRequestActualizar(Reserva $reserva, ActualizarReservaRequest $request, DateTimeImmutable $ahora): Reserva {
         if($request->getFechaReserva() !== null) {
-            $reserva->setFechaReserva($request->getFechaReserva());
+            $reserva->reprogramar($request->getFechaReserva());
         }
         if($request->getEstadoReserva() !== null) {
-            $reserva->setEstado($request->getEstadoReserva());
+            $reserva->cambiarEstado($request->getEstadoReserva(), $ahora);
         }
         return $reserva;
+    }
+
+    /**
+     * El validator acepta la fecha con o sin segundos; puertas adentro
+     * siempre circula en el formato de la columna DATETIME.
+     */
+    private static function normalizarFecha(string $fecha): string {
+        return Reglas::parsearFechaHora($fecha)->format('Y-m-d H:i:s');
     }
 
     public static function toResponse(ReservaConParticipantes $reserva): RespuestaReserva {

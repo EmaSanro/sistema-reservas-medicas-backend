@@ -3,6 +3,7 @@ namespace App\Reservas\Service;
 
 use App\Helper\GeneradorIcs;
 use App\Reservas\Model\RecordatorioReserva;
+use App\Reservas\Model\Reserva;
 use App\Reservas\Repository\ReservasRepository;
 use RuntimeException;
 use Throwable;
@@ -56,7 +57,7 @@ final class RecordatorioService {
 
         $contenidoIcs = $this->ics->generarIcs(
             $recordatorio->fechaReserva,
-            date('Y-m-d H:i:s', strtotime($recordatorio->fechaReserva . ' +30 minutes')),
+            date('Y-m-d H:i:s', strtotime($recordatorio->fechaReserva . ' +' . Reserva::DURACION_MINUTOS . ' minutes')),
             "Reserva con {$recordatorio->nombreProfesional}",
             "Recuerda llegar 10 minutos antes. No olvidar estudios previos si fueron solicitados."
         );

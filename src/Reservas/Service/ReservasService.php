@@ -2,25 +2,26 @@
 namespace App\Reservas\Service;
 
 use App\Auth\Exceptions\ForbiddenException;
+use App\Consultorio\Repository\ConsultorioRepository;
 use App\Profesionales\Exceptions\ProfesionalNotFoundException;
 use App\Profesionales\Repository\ProfesionalesRepository;
 use App\Reservas\DTOs\Request\ActualizarReservaRequest;
 use App\Reservas\DTOs\Request\CrearReservaRequest;
 use App\Reservas\DTOs\Response\RespuestaReserva;
-use App\Reservas\Exceptions\CancelacionTardiaException;
 use App\Reservas\Exceptions\ReservaAlreadyCancelledException;
 use App\Reservas\Exceptions\ReservaNotFoundException;
-use App\Reservas\Exceptions\UsuarioConReservaException;
 use App\Reservas\Mapper\ReservaMapper;
 use App\Reservas\Model\Reserva;
 use App\Reservas\Repository\ReservasRepository;
-use DateInterval;
-use DateTime;
+use App\Security\UsuarioAutenticado;
+use App\Shared\Exceptions\BusinessValidationException;
+use DateTimeImmutable;
 
 class ReservasService {
     public function __construct(
         private ReservasRepository $repo,
         private ProfesionalesRepository $profesionalesRepo,
+        private ConsultorioRepository $consultorioRepo,
     ) {}
 
     public function listar(array $filtros = [], int $page = 1, int $limit = 10): array {
@@ -36,7 +37,6 @@ class ReservasService {
         return $paginated;
     }
 
-
     public function reservar(CrearReservaRequest $request): RespuestaReserva {
         $reserva = ReservaMapper::fromRequestCrear($request);
 
@@ -44,45 +44,78 @@ class ReservasService {
             throw new ProfesionalNotFoundException($reserva->getIdProfesional());
         }
 
-        $conflicto = $this->repo->buscarCoincidencia(
-            $reserva->getIdPaciente(),
-            $reserva->getIdProfesional(),
-            $reserva->getFechaReserva()
-        );
-        if($conflicto) {
-            throw new UsuarioConReservaException(
-                $conflicto->getIdPaciente() === $reserva->getIdPaciente()
-                    ? "Ya tienes una reserva para esa misma fecha y hora"
-                    : "El profesional ya tiene una reserva para esa misma fecha y hora"
-            );
-        }
+        $this->validarHorarioDeAtencion($reserva);
 
+        // El repositorio verifica que el turno este libre y lo inserta en una
+        // misma transaccion: lanza UsuarioConReservaException si esta ocupado.
         $reservaCreada = $this->repo->reservar($reserva);
 
         return $this->respuestaDetallada($reservaCreada->getId());
     }
 
-    public function actualizarReserva(int $id, ActualizarReservaRequest $request): RespuestaReserva {
-        /** @var Reserva $reservaExistente */
-        $reservaExistente = $this->repo->findById($id);
-        if(!$reservaExistente) {
+    public function actualizarReserva(int $id, ActualizarReservaRequest $request, UsuarioAutenticado $usuario): RespuestaReserva {
+        /** @var Reserva|null $reserva */
+        $reserva = $this->repo->findById($id);
+        if(!$reserva) {
             throw new ReservaNotFoundException($id);
         }
-        ReservaMapper::fromRequestActualizar($reservaExistente, $request);
 
-        $conflicto = $this->repo->buscarCoincidencia(
-            $reservaExistente->getIdPaciente(),
-            $reservaExistente->getIdProfesional(),
-            $reservaExistente->getFechaReserva()
-        );
-
-        if($conflicto && $conflicto->getId() !== $reservaExistente->getId()) {
-            throw new UsuarioConReservaException("Ya existe una reserva para esa misma fecha y hora");
+        // El admin gestiona cualquier reserva; el profesional solo su agenda.
+        if(!$usuario->esAdmin() && $reserva->getIdProfesional() !== $usuario->id) {
+            throw new ForbiddenException("No puedes modificar una reserva que no es tuya!");
         }
 
-        $this->repo->actualizarReserva($id, $reservaExistente);
+        ReservaMapper::fromRequestActualizar($reserva, $request, new DateTimeImmutable());
+
+        if($request->getFechaReserva() !== null) {
+            $this->validarHorarioDeAtencion($reserva);
+        }
+
+        $this->repo->actualizarReserva($id, $reserva);
 
         return $this->respuestaDetallada($id);
+    }
+
+    public function cancelarReserva(int $idReserva, UsuarioAutenticado $paciente): void {
+        /** @var Reserva|null $reserva */
+        $reserva = $this->repo->findById($idReserva);
+
+        // Misma respuesta si la reserva no existe o es de otro: un paciente no
+        // puede usar este endpoint para averiguar que ids de reserva existen.
+        if(!$reserva || $reserva->getIdPaciente() !== $paciente->id) {
+            throw new ForbiddenException("No puedes cancelar una reserva que no es tuya!");
+        }
+
+        $reserva->cancelarPorPaciente(new DateTimeImmutable());
+
+        // false = otro request la cancelo o la cerro entre la lectura y el UPDATE.
+        if(!$this->repo->cancelarReserva($idReserva)) {
+            throw new ReservaAlreadyCancelledException();
+        }
+    }
+
+    /**
+     * Si el profesional tiene consultorio, el turno completo debe caer dentro
+     * de su horario de atencion. Sin consultorio cargado no hay horario contra
+     * el cual validar.
+     */
+    private function validarHorarioDeAtencion(Reserva $reserva): void {
+        $consultorio = $this->consultorioRepo->obtenerPorProfesional($reserva->getIdProfesional());
+        if($consultorio === null) {
+            return;
+        }
+
+        $inicio = $reserva->inicio();
+        $fin = $reserva->fin();
+        $terminaElMismoDia = $inicio->format('Y-m-d') === $fin->format('Y-m-d');
+
+        if(!$terminaElMismoDia || !$consultorio->atiendeEntre($inicio->format('H:i'), $fin->format('H:i'))) {
+            throw new BusinessValidationException(
+                "El profesional atiende de {$consultorio->getHorarioApertura()} a {$consultorio->getHorarioCierre()}"
+                    . " y cada turno dura " . Reserva::DURACION_MINUTOS . " minutos",
+                'fecha_reserva'
+            );
+        }
     }
 
     /**
@@ -97,23 +130,5 @@ class ReservasService {
         }
 
         return ReservaMapper::toResponse($detallada);
-    }
-
-    public function cancelarReserva(int $idReserva, mixed $paciente): void {
-        if(!$this->repo->perteneceAlPaciente($idReserva, $paciente->id)) {
-            throw new ForbiddenException("No puedes cancelar una reserva que no es tuya!");
-        }
-        /** @var Reserva $reserva */
-        $reserva = $this->repo->findById($idReserva);
-        $horasMinimas = 24;
-        $fechaLimite = new DateTime();
-        $fechaLimite->add(new DateInterval("PT{$horasMinimas}H"));
-        
-        if($reserva->getFechaReserva() < $fechaLimite) {
-            throw new CancelacionTardiaException("Solo se pueden cancelar reservas con al menos {$horasMinimas}hs de anticipacion");
-        }
-        if (!$this->repo->cancelarReserva($reserva)) {
-            throw new ReservaAlreadyCancelledException("La reserva ya fue cancelada");
-        }
     }
 }
