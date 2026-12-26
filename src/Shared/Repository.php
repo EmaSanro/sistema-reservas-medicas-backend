@@ -3,6 +3,7 @@
 namespace App\Shared;
 
 use App\Shared\Exceptions\DuplicatedEntryException;
+use App\Shared\Exceptions\ServicioOcupadoException;
 use AppConfig\Database;
 use PDO;
 use PDOException;
@@ -10,12 +11,14 @@ use PDOStatement;
 use Throwable;
 
 abstract class Repository {
-    protected PDO $db;
-    private const int MYSQL_DUPLICATED_CODE_ERROR = 1062;
-
-    public function __construct() {
-        $this->db = Database::getConnection();
+    /** Se conecta recien al usarla: una ruta inexistente o la documentacion no necesitan la base. */
+    protected PDO $db {
+        get => Database::getConnection();
     }
+
+    private const int MYSQL_DUPLICATED_CODE_ERROR = 1062;
+    private const int MYSQL_DEADLOCK_CODE_ERROR = 1213;
+    private const int INTENTOS_TRANSACCION = 3;
 
     abstract protected function getTableName(): string;
 
@@ -79,12 +82,13 @@ abstract class Repository {
      *
      * @template T
      * @param callable(array<string, mixed>): T $mapper
+     * @param string|null $sqlConteo misma busqueda sin los JOIN que no filtran, para contar mas rapido
      * @return array{data: list<T>, total: int}
      */
-    protected function findPaginatedByQueryAs(string $sql, callable $mapper, array $params = [], int $page = 1, int $limit = 10): array {
+    protected function findPaginatedByQueryAs(string $sql, callable $mapper, array $params = [], int $page = 1, int $limit = 10, ?string $sqlConteo = null): array {
         return [
             'data' => array_map($mapper, $this->fetchRows($this->withLimit($sql, $page, $limit), $params)),
-            'total' => $this->countByQuery($sql, $params),
+            'total' => $this->countByQuery($sqlConteo ?? $sql, $params),
         ];
     }
 
@@ -157,7 +161,45 @@ abstract class Repository {
         return $stmt;
     }
 
+    /**
+     * Si MySQL aborta la transaccion por un deadlock se repite entera, que es
+     * lo que recomienda: por eso $callback solo puede tocar la base.
+     */
     protected function runInTransaction(callable $callback): mixed {
+        for ($intento = 1; ; $intento++) {
+            try {
+                return $this->ejecutarTransaccion($callback);
+            } catch (PDOException $e) {
+                if (($e->errorInfo[1] ?? null) !== self::MYSQL_DEADLOCK_CODE_ERROR || $intento >= self::INTENTOS_TRANSACCION) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
+    /**
+     * Ejecuta $operacion sin que otro pedido entre a la vez con el mismo
+     * $nombre. Para reglas que no se pueden expresar bloqueando una fila (la
+     * fila todavia no existe). El bloqueo se libera solo si el proceso muere.
+     *
+     * @throws ServicioOcupadoException si no se libera en $espera segundos
+     */
+    public function enExclusiva(string $nombre, callable $operacion, int $espera = 5): mixed {
+        // MySQL limita el nombre a 64 caracteres.
+        $clave = ["nombre" => 'reservas:' . sha1($nombre)];
+        $tomado = $this->fetchOneRow("SELECT GET_LOCK(:nombre, " . max(0, $espera) . ") AS tomado", $clave);
+        if ((int) ($tomado["tomado"] ?? 0) !== 1) {
+            throw new ServicioOcupadoException();
+        }
+
+        try {
+            return $operacion();
+        } finally {
+            $this->fetchOneRow("SELECT RELEASE_LOCK(:nombre) AS liberado", $clave);
+        }
+    }
+
+    private function ejecutarTransaccion(callable $callback): mixed {
         try {
             $this->db->beginTransaction();
             $result = $callback($this->db);

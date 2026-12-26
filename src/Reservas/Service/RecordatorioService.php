@@ -7,6 +7,7 @@ use App\Helper\GeneradorIcs;
 use App\Reservas\Model\RecordatorioReserva;
 use App\Reservas\Model\Reserva;
 use App\Reservas\Repository\ReservasRepository;
+use App\Shared\Exceptions\ServicioOcupadoException;
 use RuntimeException;
 use Throwable;
 
@@ -31,6 +32,16 @@ final class RecordatorioService {
      * Antes del envío, purga ICS temporales viejos para que el directorio no crezca.
      */
     public function enviarPendientes(): void {
+        try {
+            // Si la corrida anterior sigue en curso, esta no hace nada: dos a la
+            // vez le mandarian el mismo recordatorio dos veces a cada paciente.
+            $this->reservasRepository->enExclusiva("recordatorios", $this->enviarTodos(...), espera: 0);
+        } catch (ServicioOcupadoException) {
+            error_log("Ya hay un envio de recordatorios en curso: se omite esta corrida");
+        }
+    }
+
+    private function enviarTodos(): void {
         $this->limpiarIcsAntiguos();
 
         $recordatorios = $this->reservasRepository->recordatoriosPendientes();

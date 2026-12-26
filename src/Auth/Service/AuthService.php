@@ -31,8 +31,10 @@ class AuthService {
     public function login(LoginRequest $loginRequest, string $ip): LoginResponse {
         $identificador = $loginRequest->getEmail() ?? $loginRequest->getTelefono();
 
-        $this->rateLimiter->checkLogin($identificador, $ip);
+        return $this->rateLimiter->intentar($identificador, $ip, fn(): LoginResponse => $this->verificarLogin($loginRequest, $identificador, $ip));
+    }
 
+    private function verificarLogin(LoginRequest $loginRequest, string $identificador, string $ip): LoginResponse {
         $credenciales = $this->repo->buscarCredenciales($identificador);
 
         // El orden importa: primero se validan las credenciales y recien
@@ -80,8 +82,11 @@ class AuthService {
     public function cambiarPassword(UsuarioAutenticado $autenticado, CambiarPasswordRequest $request, string $ip): LoginResponse {
         // Contador propio: equivocarse aca no bloquea el login de la cuenta.
         $clave = "cambio-password:{$autenticado->id}";
-        $this->rateLimiter->checkLogin($clave, $ip);
 
+        return $this->rateLimiter->intentar($clave, $ip, fn(): LoginResponse => $this->aplicarCambioPassword($autenticado, $request, $clave, $ip));
+    }
+
+    private function aplicarCambioPassword(UsuarioAutenticado $autenticado, CambiarPasswordRequest $request, string $clave, string $ip): LoginResponse {
         $hash = $this->repo->obtenerHash($autenticado->id);
         if ($hash === null || !password_verify($request->passwordActual, $hash)) {
             $this->rateLimiter->recordLoginFailure($clave, $ip);

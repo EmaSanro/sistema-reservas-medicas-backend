@@ -3,6 +3,7 @@
 namespace AppConfig;
 
 use App\Shared\Mail\ConfiguracionSmtp;
+use App\Shared\Mail\SmtpConPlazo;
 use PHPMailer\PHPMailer\PHPMailer;
 use RuntimeException;
 
@@ -21,6 +22,11 @@ class MailerConfig {
         $mail->Host = $config->host;
         $mail->Port = $config->port;
         $mail->Timeout = self::TIMEOUT_SEGUNDOS;
+        // Timeout corta un silencio; Timelimit, una respuesta que nunca termina
+        // (el default de PHPMailer es de 5 minutos).
+        $smtp = new SmtpConPlazo();
+        $smtp->Timelimit = self::TIMEOUT_SEGUNDOS;
+        $mail->setSMTPInstance($smtp);
         $mail->SMTPKeepAlive = true;
 
         if ($config->seguridad === ConfiguracionSmtp::SIN_CIFRADO) {

@@ -4,6 +4,7 @@ namespace App\Reservas\Repository;
 
 use App\Auth\Model\Roles;
 use App\Profesionales\Exceptions\ProfesionalNotFoundException;
+use App\Reservas\Exceptions\ReservaNotFoundException;
 use App\Reservas\Exceptions\UsuarioConReservaException;
 use App\Reservas\Model\EstadoReserva;
 use App\Reservas\Model\RecordatorioReserva;
@@ -32,6 +33,9 @@ class ReservasRepository extends Repository
         JOIN profesional p ON p.idprofesional = r.idprofesional
     ";
 
+    /** Los JOIN de la proyeccion no descartan filas (ver arriba): el total se cuenta sin ellos. */
+    private const SQL_CONTEO = "SELECT r.id FROM reservas r";
+
     /** Las mas recientes primero; el id desempata para que la paginacion sea estable. */
     private const ORDEN = " ORDER BY r.fecha_reserva DESC, r.id DESC";
 
@@ -56,14 +60,16 @@ class ReservasRepository extends Repository
     public function obtenerReservasPorUsuarioId(int $id, string $rol, int $page = 1, int $limit = 10): array
     {
         $columna = ($rol == Roles::PACIENTE) ? "r.idpaciente" : "r.idprofesional";
-        $sql = self::sqlConParticipantes() . " WHERE $columna = :id" . self::ORDEN;
+        $where = " WHERE $columna = :id";
+        $sql = self::sqlConParticipantes() . $where . self::ORDEN;
 
         return $this->findPaginatedByQueryAs(
             $sql,
             static fn(array $row): ReservaConParticipantes => ReservaConParticipantes::fromDatabase($row),
             ["id" => $id],
             $page,
-            $limit
+            $limit,
+            self::SQL_CONTEO . $where
         );
     }
 
@@ -71,21 +77,19 @@ class ReservasRepository extends Repository
     {
         $built = SearchQueryBuilder::build(ReservaSearchValidator::definitions(), $filtros);
 
-        $sql = self::sqlConParticipantes();
-        if(!empty($built['joins'])) {
-            $sql .= " " . implode(" ", $built['joins']);
-        }
+        $filtro = $built['joins'] === [] ? "" : " " . implode(" ", $built['joins']);
         if(!empty($built['where'])) {
-            $sql .= " WHERE " . implode(" AND ", $built['where']);
+            $filtro .= " WHERE " . implode(" AND ", $built['where']);
         }
-        $sql .= self::ORDEN;
+        $sql = self::sqlConParticipantes() . $filtro . self::ORDEN;
 
         return $this->findPaginatedByQueryAs(
             $sql,
             static fn(array $row): ReservaConParticipantes => ReservaConParticipantes::fromDatabase($row),
             $built['params'],
             $page,
-            $limit
+            $limit,
+            self::SQL_CONTEO . $filtro
         );
     }
 
@@ -133,16 +137,33 @@ class ReservasRepository extends Repository
     }
 
     /**
-     * Persiste fecha y estado. Si la reserva queda confirmada vuelve a
-     * verificar, bajo el mismo bloqueo que reservar(), que el turno este libre.
+     * Aplica $cambio sobre la reserva releida y bloqueada, y persiste fecha y
+     * estado. Releerla es lo que evita pisar lo que otro request haya hecho
+     * mientras tanto (ej. revivir un turno que el paciente acaba de cancelar).
      *
+     * Si queda confirmada vuelve a verificar, bajo el mismo bloqueo que
+     * reservar(), que el turno este libre.
+     *
+     * @param Reserva $leida la reserva tal como se leyo: solo se usan su id y sus participantes, que no cambian
+     * @param callable(Reserva): void $cambio
      * @throws UsuarioConReservaException
      */
-    public function actualizarReserva(int $id, Reserva $reserva): Reserva
+    public function actualizarReserva(Reserva $leida, callable $cambio): Reserva
     {
-        return $this->runInTransaction(function () use ($id, $reserva): Reserva {
+        return $this->runInTransaction(function () use ($leida, $cambio): Reserva {
+            $id = $leida->getId();
+            // Las cuentas antes que la reserva: el mismo orden que la baja de usuario.
+            $activos = $this->bloquearUsuarios([$leida->getIdPaciente(), $leida->getIdProfesional()]);
+
+            /** @var Reserva|null $reserva */
+            $reserva = $this->findOneByQuery("SELECT * FROM reservas WHERE id = :id FOR UPDATE", ["id" => $id]);
+            if ($reserva === null) {
+                throw new ReservaNotFoundException($id);
+            }
+            $cambio($reserva);
+
             if ($reserva->estaConfirmada()) {
-                $this->bloquearAgendas($reserva);
+                $this->asegurarCuentasActivas($reserva, $activos);
                 $this->asegurarTurnoLibre($reserva, $id);
             }
 
@@ -161,7 +182,6 @@ class ReservasRepository extends Repository
                 ]
             );
 
-            $reserva->setId($id);
             return $reserva;
         });
     }
@@ -273,8 +293,15 @@ class ReservasRepository extends Repository
      */
     private function bloquearAgendas(Reserva $reserva): void
     {
-        $activos = $this->bloquearUsuarios([$reserva->getIdPaciente(), $reserva->getIdProfesional()]);
+        $this->asegurarCuentasActivas(
+            $reserva,
+            $this->bloquearUsuarios([$reserva->getIdPaciente(), $reserva->getIdProfesional()])
+        );
+    }
 
+    /** @param array<int, bool> $activos resultado de bloquearUsuarios() */
+    private function asegurarCuentasActivas(Reserva $reserva, array $activos): void
+    {
         if (!$activos[$reserva->getIdProfesional()]) {
             throw new ProfesionalNotFoundException($reserva->getIdProfesional());
         }
@@ -351,7 +378,8 @@ class ReservasRepository extends Repository
             FROM reservas r
             JOIN usuario pac  ON pac.id  = r.idpaciente
             JOIN usuario prof ON prof.id = r.idprofesional
-            WHERE DATE(r.fecha_reserva) = DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+            WHERE r.fecha_reserva >= CURDATE() + INTERVAL 1 DAY
+              AND r.fecha_reserva < CURDATE() + INTERVAL 2 DAY
               AND r.notificado = 0
               AND r.estado = :estado
         ";

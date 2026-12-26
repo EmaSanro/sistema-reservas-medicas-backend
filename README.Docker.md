@@ -31,7 +31,7 @@ clínica que recibe un usuario con la cuenta dada de baja (401 con
 `code: USUARIO_INACTIVO`) para pedir la reactivación. Son opcionales; un valor
 con formato inválido se descarta y queda registrado en el log.
 
-Si cambia `docker/php.ini` o el `Dockerfile` hay que reconstruir la imagen:
+Si cambia algo de `docker/` o el `Dockerfile` hay que reconstruir la imagen:
 `docker compose up -d --build`.
 
 ### Panel de administración
@@ -66,6 +66,29 @@ Rutas que se mudaron:
 
 La auditoría (tabla `auditoria`) no admite `UPDATE` ni `DELETE`, y todavía no
 tiene una política de retención.
+
+### Rendimiento y concurrencia
+
+Sobre una base que ya existía, aplicar los índices **una sola vez** (no toca datos):
+
+```bash
+docker compose exec -T db mysql -uroot -proot sistemareservas < init-db/migrations/2026-12-26_performance.sql
+```
+
+Qué evita que el servidor se cuelgue:
+
+| Límite | Valor | Dónde |
+|---|---|---|
+| Pedidos en curso por usuario / por IP | 10 / 40 → 429 | `MAX_SIMULTANEAS_USUARIO`, `MAX_SIMULTANEAS_IP` |
+| Espera por un dato bloqueado | 5 s → 503 | `config/Database.php` |
+| Duración de una consulta | 10 s → 503 | `config/Database.php` |
+| Pedidos atendidos a la vez | 120 | `docker/apache-limites.conf` |
+| Cuerpo del pedido | 1 MB (notas: 32 MB) → 413 | `docker/apache-limites.conf` |
+| Respuesta del servidor de correo | 15 s por comando, 25 s por tanda | `MailerConfig`, `CorreosService` |
+
+**Detrás de un proxy** (nginx, Cloudflare) todos llegan con la IP del proxy:
+poner `MAX_SIMULTANEAS_IP=0` y limitar por IP en el proxy. En producción conviene
+tener uno: Apache solo no alcanza contra muchas conexiones lentas a propósito.
 
 ### Tests
 

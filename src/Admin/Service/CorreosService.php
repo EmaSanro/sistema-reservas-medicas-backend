@@ -22,6 +22,9 @@ class CorreosService {
     /** Una tanda no puede superar lo que aguanta un request. */
     public const POR_TANDA = 20;
 
+    /** Pasado este tiempo no se empieza otro envio: lo que falta queda pendiente para la proxima tanda. */
+    private const SEGUNDOS_POR_TANDA = 25;
+
     /** Con tantos fallos seguidos el problema es el servidor y no un destinatario. */
     private const FALLOS_SEGUIDOS_MAX = 3;
 
@@ -69,8 +72,12 @@ class CorreosService {
         $enviados = 0;
         $fallidos = 0;
         $seguidos = 0;
+        $limite = microtime(true) + self::SEGUNDOS_POR_TANDA;
 
         foreach (array_slice($ids, 0, self::POR_TANDA) as $id) {
+            if (microtime(true) >= $limite) {
+                break;
+            }
             try {
                 // false: ya lo tomo otro request, no se cuenta en este.
                 if ($this->entregar($id)) {

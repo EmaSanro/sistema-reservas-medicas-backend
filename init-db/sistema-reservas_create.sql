@@ -44,8 +44,10 @@ CREATE TABLE reservas (
     estado varchar(15)  NOT NULL,
     fecha_cancelacion datetime  NULL,
     notificado bool NOT NULL DEFAULT 0,
-    INDEX reservas_ak_idprofesional (idprofesional),
-    INDEX reservas_ak_idpaciente (idpaciente),
+    INDEX idx_reservas_profesional_fecha (idprofesional, fecha_reserva),
+    INDEX idx_reservas_paciente_fecha (idpaciente, fecha_reserva),
+    INDEX idx_reservas_estado_fecha (estado, fecha_reserva),
+    INDEX idx_reservas_fecha (fecha_reserva),
     CONSTRAINT pk_reservas PRIMARY KEY (id)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 
@@ -95,6 +97,7 @@ CREATE TABLE access_attempt (
     key_value varchar(190)  NOT NULL,  -- identificador normalizado o IP
     created_at datetime  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_access_attempt_count (action, key_type, key_value, created_at),
+    INDEX idx_access_attempt_fecha (created_at),
     CONSTRAINT pk_access_attempt PRIMARY KEY (id)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 

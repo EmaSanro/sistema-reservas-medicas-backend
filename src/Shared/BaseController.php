@@ -21,6 +21,8 @@ abstract class BaseController {
     protected const PAGE_DEFAULT = 1;
     protected const LIMIT_DEFAULT = 10;
     protected const LIMIT_MAX = 100;
+    /** Acota el OFFSET: una pagina enorme desborda el entero y rompe la consulta. */
+    protected const PAGE_MAX = 100000;
 
     /** Profundidad maxima de anidamiento aceptada en un body JSON. */
     private const JSON_MAX_DEPTH = 16;
@@ -212,7 +214,7 @@ abstract class BaseController {
      * @return array{page: int, limit: int}
      */
     protected function extractPagination(): array {
-        $page = isset($_GET['page']) ? max(1, (int) $_GET['page']) : self::PAGE_DEFAULT;
+        $page = isset($_GET['page']) ? min(self::PAGE_MAX, max(1, (int) $_GET['page'])) : self::PAGE_DEFAULT;
         $limit = isset($_GET['limit'])
             ? min(self::LIMIT_MAX, max(1, (int) $_GET['limit']))
             : self::LIMIT_DEFAULT;

@@ -44,6 +44,10 @@ class ConsultorioService {
     }
 
     public function crearConsultorio(CrearConsultorioRequest $request, UsuarioAutenticado $usuario): RespuestaConsultorio {
+        return $this->direccionesDeAUna(fn(): RespuestaConsultorio => $this->crear($request, $usuario));
+    }
+
+    private function crear(CrearConsultorioRequest $request, UsuarioAutenticado $usuario): RespuestaConsultorio {
         $consultorio = ConsultorioMapper::fromRequestCrear($request);
 
         if($this->repo->buscarPorCiudadDireccion($consultorio->getCiudad(), $consultorio->getDireccion())) {
@@ -80,6 +84,10 @@ class ConsultorioService {
     }
 
     public function actualizarConsultorio(ActualizarConsultorioRequest $request, int $id, UsuarioAutenticado $usuario): RespuestaConsultorio {
+        return $this->direccionesDeAUna(fn(): RespuestaConsultorio => $this->actualizar($request, $id, $usuario));
+    }
+
+    private function actualizar(ActualizarConsultorioRequest $request, int $id, UsuarioAutenticado $usuario): RespuestaConsultorio {
         $consultorio = $this->obtenerPropio($id, $usuario, "No tienes permisos para actualizar un consultorio que no es tuyo!");
 
         $antes = self::datosAuditables($consultorio);
@@ -106,6 +114,14 @@ class ConsultorioService {
 
         $this->repo->borrarConsultorio($id);
         $this->auditar(Operacion::CONSULTORIO_ELIMINACION, $id, $consultorio, self::datosAuditables($consultorio));
+    }
+
+    /**
+     * La direccion no tiene indice UNIQUE: que no se repita depende de que el
+     * chequeo y la escritura no se crucen con los de otro request.
+     */
+    private function direccionesDeAUna(callable $operacion): RespuestaConsultorio {
+        return $this->repo->enExclusiva("consultorios", $operacion);
     }
 
     /** @param array<string, mixed> $detalle */

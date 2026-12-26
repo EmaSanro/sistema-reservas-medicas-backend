@@ -67,6 +67,24 @@ final class RateLimiter
     }
 
     /**
+     * Verifica y ejecuta $intento de a uno por identificador. Sin esto, muchos
+     * intentos simultaneos pasan todos el chequeo antes de que se registre el
+     * primer fallo y prueban mas contraseñas que las permitidas.
+     *
+     * @throws TooManyAttemptsException si el identificador o la IP estan bloqueados
+     */
+    public function intentar(string $identifier, string $ip, callable $intento): mixed
+    {
+        // Los ya bloqueados se rechazan sin hacer fila.
+        $this->checkLogin($identifier, $ip);
+
+        return $this->repo->enExclusiva("login:" . $this->normalize($identifier), function () use ($identifier, $ip, $intento): mixed {
+            $this->checkLogin($identifier, $ip);
+            return $intento();
+        });
+    }
+
+    /**
      * Registra el fallo sobre ambas claves.
      *
      * Se cuenta el identificador tal como se envio, exista o no ese usuario:
