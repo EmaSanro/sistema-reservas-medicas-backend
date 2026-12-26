@@ -4,7 +4,6 @@ namespace App\Reservas\Controller;
 use App\Middleware\ErrorMiddleware;
 use App\Reservas\Mapper\ReservaMapper;
 use App\Reservas\Service\ReservasService;
-use App\Reservas\Validators\ReservaSearchValidator;
 use App\Reservas\Validators\ReservaValidator;
 use App\Shared\BaseController;
 use OpenApi\Attributes as OA;
@@ -12,51 +11,6 @@ use OpenApi\Attributes as OA;
 class ReservasController extends BaseController {
     public function __construct(private ReservasService $service) {}
 
-    #[OA\Get(
-        path: "/reservas",
-        summary: "Obtener todas las reservas. Opcionalmente se pueden pasar filtros como query params (idprofesional, idpaciente, estado, fecha)",
-        tags: ["Reservas"],
-        security: [ ["bearerAuth" => []] ]
-    )]
-    #[OA\Parameter(name: "idprofesional", in: "query", required: false, schema: new OA\Schema(type: "integer"))]
-    #[OA\Parameter(name: "idpaciente", in: "query", required: false, schema: new OA\Schema(type: "integer"))]
-    #[OA\Parameter(name: "estado", in: "query", required: false, description: "Confirmada | Completada | No asistio | Cancelada", schema: new OA\Schema(type: "string"))]
-    #[OA\Parameter(name: "fecha_reserva", in: "query", required: false, description: "YYYY, YYYY-MM o YYYY-MM-DD", schema: new OA\Schema(type: "string"))]
-    #[OA\Parameter(name: "page", in: "query", required: false, schema: new OA\Schema(type: "integer"))]
-    #[OA\Parameter(name: "limit", in: "query", required: false, schema: new OA\Schema(type: "integer"))]
-    #[OA\Response(
-        response: 200,
-        description: "Lista paginada de reservas (opcionalmente filtrada)",
-        content: new OA\JsonContent(
-            properties: [
-                new OA\Property(
-                    property: "data",
-                    type: "array",
-                    items: new OA\Items(ref: "#/components/schemas/RespuestaReserva")
-                ),
-                new OA\Property(property: "total", type: "integer", example: 42),
-                new OA\Property(property: "page", type: "integer", example: 1),
-                new OA\Property(property: "limit", type: "integer", example: 10),
-            ]
-        )
-    )]
-    #[OA\Response(
-        response: 400,
-        description: "Filtro no permitido o valor invalido",
-        content: new OA\JsonContent(example:["message" => "Filtro no permitido"])
-    )]
-    public function listar() {
-        try {
-            $filtros = ReservaSearchValidator::validar($this->extractFilterParams());
-            ['page' => $page, 'limit' => $limit] = $this->extractPagination();
-
-            $paginated = $this->service->listar($filtros, $page, $limit);
-
-            return $this->paginatedResponse(200, $paginated['data'], $paginated['total'], $page, $limit);
-        } catch (\Throwable $e) {
-            ErrorMiddleware::handleException($e);
-        }
-    }
     #[OA\Get(
         path: "/reservas/mis-reservas",
         summary: "Obtener las reservas de un usuario ya sea profesional o paciente",

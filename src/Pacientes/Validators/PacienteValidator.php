@@ -33,8 +33,4 @@ class PacienteValidator {
     public static function validarRequestActualizar(array $input) {
         Validador::validar($input, UsuarioReglas::datosPersonales());
     }
-
-    public static function validarInputBajaPaciente(array $input) {
-        Validador::validar($input, UsuarioReglas::baja(), ["motivo"]);
-    }
 }

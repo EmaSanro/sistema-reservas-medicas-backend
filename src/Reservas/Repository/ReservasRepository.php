@@ -370,26 +370,4 @@ class ReservasRepository extends Repository
             UPDATE reservas SET notificado = 1 WHERE id = :id");
         $reserva->execute(["id" => $id]);
     }
-
-    public function tieneFuturasReservasProfesional(int $id): Reserva|null
-    {
-        $sql = "SELECT * FROM reservas 
-                WHERE idprofesional = :idprofesional
-                AND estado = :estado
-                AND fecha_reserva > NOW()
-                LIMIT 1";
-        $reservas = $this->findOneByQuery($sql, ["idprofesional" => $id, "estado" => EstadoReserva::CONFIRMADA]);
-        return $reservas;
-    }
-
-    public function tieneFuturasReservasPaciente(int $id): Reserva|null
-    {
-        $sql = "SELECT * FROM reservas
-                WHERE idpaciente = :idpaciente
-                AND estado = :estado
-                AND fecha_reserva > NOW()
-                LIMIT 1";
-        $reservas = $this->findOneByQuery($sql, ["idpaciente" => $id, "estado" => EstadoReserva::CONFIRMADA]);
-        return $reservas;
-    }
 }

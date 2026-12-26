@@ -109,44 +109,6 @@ class ProfesionalesController extends BaseController {
         }
     }
 
-    #[OA\Post(
-        path: "/profesionales/registrar",
-        summary: "Registrar un profesional",
-        tags: ["Profesionales"],
-        security: [ ["bearerAuth" => []] ]
-    )]
-    #[OA\RequestBody(
-        required: true,
-        content: new OA\JsonContent(ref: "#/components/schemas/CrearProfesionalRequest")
-    )]
-    #[OA\Response(
-        response: 201,
-        description: "Profesional registrado correctamente",
-        content: new OA\JsonContent(ref: "#/components/schemas/RespuestaProfesional")
-    )]
-    #[OA\Response(
-        response: 400,
-        description: "Solicitud erronea: Campos invalidos | formato de contraseña incorrecto",
-        content: new OA\JsonContent(example:["message" => "La contraseña debe tener un caracter especial!"])
-    )]
-    #[OA\Response(
-        response: 409,
-        description: "Conflicto: Usuario existente!",
-        content: new OA\JsonContent(example:["message" => "Ya existe un usuario registrado con ese email y/o telefono ingresado/s"])
-    )]
-    public function registrarProfesional() {
-        try {
-            $input = $this->jsonBody();
-
-            ProfesionalesValidator::validarRequestCrear($input);
-            $profesionalCreado = $this->service->registrarProfesional(ProfesionalMapper::toRequestCrear($input));
-    
-            return $this->jsonResponse(201, $profesionalCreado);
-        } catch (\Throwable $e) {
-            ErrorMiddleware::handleException($e);
-        }
-    }
-
     #[OA\Patch(
         path: "/profesionales/{id}",
         summary: "Actualizar datos del profesional",
@@ -194,61 +156,6 @@ class ProfesionalesController extends BaseController {
             $profesionalActualizado = $this->service->actualizarProfesional((int) $id, ProfesionalMapper::toRequestActualizar($input), $usuario);
     
             return $this->jsonResponse(200, $profesionalActualizado);
-        } catch (\Throwable $e) {
-            ErrorMiddleware::handleException($e);
-        }
-    }
-
-    #[OA\Delete(
-        path: "/profesionales/{id}",
-        summary: "Baja de un profesional",
-        tags: ["Profesionales"],
-        security: [ ["bearerAuth" => []] ]
-    )]
-    #[OA\Parameter(
-        name: "id",
-        in: "path",
-        required: true,
-        schema: new OA\Schema(type: "integer")
-    )]
-    #[OA\RequestBody(
-        required: true,
-        content: new OA\JsonContent(
-            required: ["motivo"],
-            properties: [
-                new OA\Property(
-                    property: "motivo",
-                    type: "string",
-                    description: "Motivo de la baja del profesional",
-                    example: "El profesional ha estado inactivo por mas de 6 meses"
-                )
-            ]
-        )
-    )]
-    #[OA\Response(
-        response: 204,
-        description: "Profesional dado de baja",
-        content: new OA\JsonContent()
-    )]
-    #[OA\Response(
-        response: 400,
-        description: "Solicitud erronea: ID invalido | no hay motivo de baja | motivo muy largo",
-        content: new OA\JsonContent(example:["message" => "ID Invalido"])
-    )]
-    #[OA\Response(
-        response: 404,
-        description: "Profesional no encontrado",
-        content: new OA\JsonContent(example:["message" => "No se encontro un profesional a eliminar con ese id"])
-    )]
-    public function darDeBajaProfesional(string $id) {
-        try {
-            ProfesionalesValidator::validarID($id);
-            $input = $this->jsonBody();
-            ProfesionalesValidator::validarInputBajaProfesional($input);
-
-            $this->service->darDeBajaProfesional((int) $id, trim($input["motivo"]));
-
-            return $this->noContent();
         } catch (\Throwable $e) {
             ErrorMiddleware::handleException($e);
         }

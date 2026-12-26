@@ -2,15 +2,12 @@
 
 namespace App\Pacientes\Repository;
 
-use App\Auth\Exceptions\UserAlreadyInactiveException;
 use App\Auth\Model\Roles;
 use App\Auth\Model\Usuario;
-use App\Pacientes\Exceptions\PacienteNotFoundException;
 use App\Pacientes\Validators\PacienteSearchValidator;
 use App\Reservas\Model\EstadoReserva;
 use App\Shared\Repository;
 use App\Shared\Search\SearchQueryBuilder;
-use PDO;
 
 class PacientesRepository extends Repository
 {
@@ -150,32 +147,6 @@ class PacientesRepository extends Repository
                 $this->db->rollBack();
             }
             throw $this->translateException($e);
-        }
-    }
-
-    public function darDeBajaPaciente(int $id, string $motivo): void
-    {
-        $pac = $this->db->prepare("
-            UPDATE usuario SET activo = false, motivo_baja = :motivo, fecha_baja = NOW()
-            WHERE id = :id AND rol = :rol AND activo = true
-        ");
-        $pac->execute(["motivo" => $motivo, "id" => $id, "rol" => Roles::PACIENTE]);
-        if ($pac->rowCount() === 0) {
-            $stmtCheck = $this->db->prepare("
-                SELECT activo FROM usuario 
-                WHERE id = :id AND rol = :rol
-            ");
-            $stmtCheck->execute(["id" => $id, "rol" => Roles::PACIENTE]);
-            $usuario = $stmtCheck->fetch(PDO::FETCH_ASSOC);
-
-            if (!$usuario) {
-                throw new PacienteNotFoundException($id);
-            }
-            if (!$usuario["activo"]) {
-                throw new UserAlreadyInactiveException("El paciente ya se encuentra inactivo!");
-            }
-
-            throw new \Exception("No se pudo dar de baja el paciente");
         }
     }
 }

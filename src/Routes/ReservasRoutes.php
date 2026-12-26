@@ -19,7 +19,6 @@ $reservasService = new ReservasService(
 );
 $reservasController = new ReservasController($reservasService);
 
-$router->get("/api/reservas", [$reservasController, "listar"], [Roles::ADMIN]);
 $router->get("/api/reservas/mis-reservas", [$reservasController, "obtenerReservasPorUsuarioId"], [Roles::PACIENTE, Roles::PROFESIONAL]);
 $router->post("/api/reservas", [$reservasController, "reservar"], [Roles::PACIENTE]);
 $router->patch("/api/reservas/:id", [$reservasController, "actualizarReserva"], [Roles::ADMIN, Roles::PROFESIONAL]);

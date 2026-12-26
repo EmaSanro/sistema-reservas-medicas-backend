@@ -2,15 +2,12 @@
 
 namespace App\Profesionales\Repository;
 
-use App\Auth\Exceptions\UserAlreadyInactiveException;
 use App\Auth\Model\Roles;
 use App\Auth\Model\Usuario;
-use App\Profesionales\Exceptions\ProfesionalNotFoundException;
 use App\Profesionales\Model\Profesional;
 use App\Profesionales\Validators\ProfesionalSearchValidator;
 use App\Shared\Repository;
 use App\Shared\Search\SearchQueryBuilder;
-use PDO;
 
 class ProfesionalesRepository extends Repository
 {
@@ -74,48 +71,6 @@ class ProfesionalesRepository extends Repository
         return $this->existsByQuery($sql, ["id" => $id]);
     }
 
-    public function registrarProfesional(Profesional $profesional, string $passwordHash): Profesional
-    {
-        try {
-            $this->db->beginTransaction();
-            $stmtUsuario = $this->db->prepare(
-                "INSERT INTO usuario(nombre, apellido, rol, email, telefono, activo, password) 
-                VALUES(:nombre, :apellido, :rol, :email, :telefono, :activo, :password)
-            ");
-            $stmtUsuario->execute([
-                "nombre" => $profesional->getNombre(),
-                "apellido" =>$profesional->getApellido(),
-                "rol" => Roles::PROFESIONAL,
-                "email" => $profesional->getEmail(),
-                "telefono" => $profesional->getTelefono(),
-                "activo" => true,
-                "password" => $passwordHash
-            ]);
-
-            $id = $this->db->lastInsertId();
-
-            $stmtProfesional = $this->db->prepare(
-                "INSERT INTO profesional(idprofesional, profesion) 
-                VALUES(:idprofesional, :profesion)
-            ");
-            $stmtProfesional->execute([
-                "idprofesional" => $id, 
-                "profesion" => $profesional->getProfesion()
-            ]);
-
-            $this->db->commit();
-
-            $profesional->setId((int)$id);
-
-            return $profesional;
-        } catch (\Throwable $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            throw $this->translateException($e);
-        }
-    }
-
     public function actualizarProfesional(int $id, Profesional $profesional): Profesional
     {
         try {
@@ -152,39 +107,6 @@ class ProfesionalesRepository extends Repository
                 $this->db->rollBack();
             }
             throw $this->translateException($e);
-        }
-    }
-
-    public function darDeBajaProfesional(int $id, string $motivo): void
-    {
-        $stmtUsuario = $this->db->prepare("
-            UPDATE usuario SET activo = false, fecha_baja = NOW(), motivo_baja = :motivo_baja
-            WHERE id = :id AND rol = :rol AND activo = true
-        ");
-        $stmtUsuario->execute([
-            "motivo_baja" => $motivo, 
-            "id" => $id, 
-            "rol" => Roles::PROFESIONAL
-        ]);
-        if ($stmtUsuario->rowCount() === 0) {
-            $stmtCheck = $this->db->prepare("
-                SELECT activo FROM usuario
-                WHERE id = :id AND rol = :rol
-            ");
-            $stmtCheck->execute([
-                "id" => $id, 
-                "rol" => Roles::PROFESIONAL
-            ]);
-            $usuario = $stmtCheck->fetch(PDO::FETCH_ASSOC);
-
-            if (!$usuario) {
-                throw new ProfesionalNotFoundException($id);
-            }
-            if (!$usuario["activo"]) {
-                throw new UserAlreadyInactiveException("El profesional ya se encuentra inactivo");
-            }
-
-            throw new \Exception("No se pudo dar de baja el profesional");
         }
     }
 }

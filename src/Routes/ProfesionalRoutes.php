@@ -1,20 +1,18 @@
 <?php
 
+use App\Auditoria\Repository\AuditoriaRepository;
+use App\Auditoria\Service\AuditoriaService;
 use App\Auth\Model\Roles;
 use App\Auth\Repository\AuthRepository;
 use App\Profesionales\Controller\ProfesionalesController;
 use App\Profesionales\Repository\ProfesionalesRepository;
 use App\Profesionales\Service\ProfesionalesService;
-use App\Reservas\Repository\ReservasRepository;
 
 $profesionalesRepository = new ProfesionalesRepository();
 $authRepository = new AuthRepository();
-$reservasRepository = new ReservasRepository();
-$profesionalesService = new ProfesionalesService($profesionalesRepository, $reservasRepository, $authRepository);
+$profesionalesService = new ProfesionalesService($profesionalesRepository, $authRepository, new AuditoriaService(new AuditoriaRepository()));
 $profesionalesController = new ProfesionalesController($profesionalesService);
 
 $router->get('/api/profesionales', [$profesionalesController, "listar"]);
 $router->get('/api/profesionales/:id', [$profesionalesController, "obtenerPorId"]);
-$router->post("/api/profesionales/registrar", [$profesionalesController, "registrarProfesional"], [Roles::ADMIN]);
 $router->patch("/api/profesionales/:id", [$profesionalesController, "actualizarProfesional"], [Roles::PROFESIONAL, Roles::ADMIN]);
-$router->delete("/api/profesionales/:id", [$profesionalesController, "darDeBajaProfesional"], [Roles::ADMIN]);
