@@ -1,9 +1,9 @@
 <?php
 namespace App\Profesionales\Service;
 
+use App\Security\UsuarioAutenticado;
 use App\Auth\Exceptions\ForbiddenException;
 use App\Auth\Exceptions\UserAlreadyExistsException;
-use App\Auth\Model\Roles;
 use App\Auth\Repository\AuthRepository;
 use App\Profesionales\DTOs\Request\ActualizarProfesionalRequest;
 use App\Profesionales\DTOs\Request\CrearProfesionalRequest;
@@ -56,13 +56,15 @@ class ProfesionalesService {
         return ProfesionalMapper::toResponse($profesionalCreado);
     }
 
-    public function actualizarProfesional(int $id, ActualizarProfesionalRequest $request, mixed $usuario): RespuestaProfesional {
+    public function actualizarProfesional(int $id, ActualizarProfesionalRequest $request, UsuarioAutenticado $usuario): RespuestaProfesional {
+        // El permiso se evalua antes de buscar: asi un profesional no puede
+        // usar el 404 para averiguar que ids existen.
+        if($id !== $usuario->id && !$usuario->esAdmin()) {
+           throw new ForbiddenException("No tienes permisos para actualizar un perfil que no sea el tuyo!");
+        }
         $profesionalExistente = $this->repo->obtenerPorId($id);
         if(!$profesionalExistente) {
             throw new ProfesionalNotFoundException($id);
-        }
-        if($id != $usuario->id && $usuario->rol != Roles::ADMIN) {
-           throw new ForbiddenException("No tienes permisos para actualizar un perfil que no sea el tuyo!");
         }
         ProfesionalMapper::fromRequestActualizar($profesionalExistente, $request);
 

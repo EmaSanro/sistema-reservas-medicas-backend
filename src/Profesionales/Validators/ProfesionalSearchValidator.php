@@ -28,7 +28,7 @@ final class ProfesionalSearchValidator extends SearchFilterValidator {
             'email'     => new FilterDefinition('email',     'u.email',     FilterOperator::LIKE_CONTAINS),
             'telefono'  => new FilterDefinition('telefono',  'u.telefono',  FilterOperator::LIKE_CONTAINS, $soloDigitos),
             'profesion' => new FilterDefinition('profesion', 'p.profesion', FilterOperator::LIKE_CONTAINS, $soloLetras),
-            'ciudad'    => new FilterDefinition('ciudad',    'c.ciudad',    FilterOperator::LIKE_CONTAINS, $soloLetras, self::CONSULTORIO_JOIN),
+            'ciudad'    => new FilterDefinition('ciudad',    'c.ciudad',    FilterOperator::LIKE_CONTAINS, $direccion, self::CONSULTORIO_JOIN),
             'direccion' => new FilterDefinition('direccion', 'c.direccion', FilterOperator::LIKE_CONTAINS, $direccion,  self::CONSULTORIO_JOIN),
         ];
     }
