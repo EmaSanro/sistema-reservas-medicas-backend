@@ -16,6 +16,8 @@ abstract class Repository {
     }
 
     private const int MYSQL_DUPLICATED_CODE_ERROR = 1062;
+    private const int MYSQL_DEADLOCK_CODE_ERROR = 1213;
+    private const int INTENTOS_TRANSACCION = 3;
 
     abstract protected function getTableName(): string;
 
@@ -157,7 +159,23 @@ abstract class Repository {
         return $stmt;
     }
 
+    /**
+     * Si MySQL aborta la transaccion por un deadlock se repite entera, que es
+     * lo que recomienda: por eso $callback solo puede tocar la base.
+     */
     protected function runInTransaction(callable $callback): mixed {
+        for ($intento = 1; ; $intento++) {
+            try {
+                return $this->ejecutarTransaccion($callback);
+            } catch (PDOException $e) {
+                if (($e->errorInfo[1] ?? null) !== self::MYSQL_DEADLOCK_CODE_ERROR || $intento >= self::INTENTOS_TRANSACCION) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
+    private function ejecutarTransaccion(callable $callback): mixed {
         try {
             $this->db->beginTransaction();
             $result = $callback($this->db);
