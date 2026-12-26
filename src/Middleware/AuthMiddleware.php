@@ -62,4 +62,21 @@ class AuthMiddleware {
             return null;
         }
     }
+
+    /**
+     * Para las rutas ocultas: quien pregunta ya sabe que existen solo si
+     * presenta un token firmado (aunque este vencido) de una cuenta que hoy
+     * tiene uno de esos roles. Al resto se le responde como a una ruta inexistente.
+     *
+     * @param list<string> $roles
+     */
+    public static function conoceRutaOculta(array $roles): bool {
+        $payload = JwtHandler::identificarToken();
+        if ($payload === null) {
+            return false;
+        }
+
+        $sesion = (new AuthRepository())->obtenerEstadoSesion((int) $payload->id);
+        return $sesion !== null && in_array($sesion["rol"], $roles, true);
+    }
 }

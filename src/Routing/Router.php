@@ -7,6 +7,19 @@ use App\Security\RequestContext;
 class Router {
     private array $routes = [];
 
+    /** @var array<string, list<string>> prefijo oculto => roles que pueden verlo */
+    private array $ocultos = [];
+
+    /**
+     * Las rutas bajo $prefijo no existen para quien no tenga uno de esos roles:
+     * responden el mismo 404 que una ruta inventada, con cualquier verbo.
+     *
+     * @param list<string> $roles
+     */
+    public function ocultar(string $prefijo, array $roles): void {
+        $this->ocultos[$prefijo] = $roles;
+    }
+
     /**
      * En todos los verbos, $rolesPermitidos define el acceso a la ruta:
      *   null  -> ruta publica, no se valida el token
@@ -51,6 +64,17 @@ class Router {
             $URL = substr($URL, strlen($basePath));
         }
         $URL = "/" . trim($URL, "/");
+
+        foreach($this->ocultos as $prefijo => $roles) {
+            if($URL === $prefijo || str_starts_with($URL, $prefijo . "/")) {
+                if(!AuthMiddleware::conoceRutaOculta($roles)) {
+                    $this->noEncontrada();
+                    return;
+                }
+                // Ya sabe que existe: ahora valen los errores normales (401, 403).
+                RequestContext::setUsuario(AuthMiddleware::handle($roles));
+            }
+        }
         
         foreach($this->routes as $route) {
             $pattern = "#^" . preg_replace("/:[a-zA-Z0-9]+/", '([^/]+)', $route["ruta"]) . "$#";
