@@ -3,6 +3,7 @@
 namespace App\Shared;
 
 use App\Shared\Exceptions\DuplicatedEntryException;
+use App\Shared\Exceptions\ServicioOcupadoException;
 use AppConfig\Database;
 use PDO;
 use PDOException;
@@ -173,6 +174,28 @@ abstract class Repository {
                     throw $e;
                 }
             }
+        }
+    }
+
+    /**
+     * Ejecuta $operacion sin que otro pedido entre a la vez con el mismo
+     * $nombre. Para reglas que no se pueden expresar bloqueando una fila (la
+     * fila todavia no existe). El bloqueo se libera solo si el proceso muere.
+     *
+     * @throws ServicioOcupadoException si no se libera en $espera segundos
+     */
+    public function enExclusiva(string $nombre, callable $operacion, int $espera = 5): mixed {
+        // MySQL limita el nombre a 64 caracteres.
+        $clave = ["nombre" => 'reservas:' . sha1($nombre)];
+        $tomado = $this->fetchOneRow("SELECT GET_LOCK(:nombre, " . max(0, $espera) . ") AS tomado", $clave);
+        if ((int) ($tomado["tomado"] ?? 0) !== 1) {
+            throw new ServicioOcupadoException();
+        }
+
+        try {
+            return $operacion();
+        } finally {
+            $this->fetchOneRow("SELECT RELEASE_LOCK(:nombre) AS liberado", $clave);
         }
     }
 
