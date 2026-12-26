@@ -81,12 +81,13 @@ abstract class Repository {
      *
      * @template T
      * @param callable(array<string, mixed>): T $mapper
+     * @param string|null $sqlConteo misma busqueda sin los JOIN que no filtran, para contar mas rapido
      * @return array{data: list<T>, total: int}
      */
-    protected function findPaginatedByQueryAs(string $sql, callable $mapper, array $params = [], int $page = 1, int $limit = 10): array {
+    protected function findPaginatedByQueryAs(string $sql, callable $mapper, array $params = [], int $page = 1, int $limit = 10, ?string $sqlConteo = null): array {
         return [
             'data' => array_map($mapper, $this->fetchRows($this->withLimit($sql, $page, $limit), $params)),
-            'total' => $this->countByQuery($sql, $params),
+            'total' => $this->countByQuery($sqlConteo ?? $sql, $params),
         ];
     }
 

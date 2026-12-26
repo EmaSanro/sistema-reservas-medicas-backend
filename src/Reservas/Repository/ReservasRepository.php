@@ -33,6 +33,9 @@ class ReservasRepository extends Repository
     ";
 
     /** Las mas recientes primero; el id desempata para que la paginacion sea estable. */
+    /** Los JOIN de la proyeccion no descartan filas (ver arriba): el total se cuenta sin ellos. */
+    private const SQL_CONTEO = "SELECT r.id FROM reservas r";
+
     private const ORDEN = " ORDER BY r.fecha_reserva DESC, r.id DESC";
 
     protected function getTableName(): string
@@ -56,14 +59,16 @@ class ReservasRepository extends Repository
     public function obtenerReservasPorUsuarioId(int $id, string $rol, int $page = 1, int $limit = 10): array
     {
         $columna = ($rol == Roles::PACIENTE) ? "r.idpaciente" : "r.idprofesional";
-        $sql = self::sqlConParticipantes() . " WHERE $columna = :id" . self::ORDEN;
+        $where = " WHERE $columna = :id";
+        $sql = self::sqlConParticipantes() . $where . self::ORDEN;
 
         return $this->findPaginatedByQueryAs(
             $sql,
             static fn(array $row): ReservaConParticipantes => ReservaConParticipantes::fromDatabase($row),
             ["id" => $id],
             $page,
-            $limit
+            $limit,
+            self::SQL_CONTEO . $where
         );
     }
 
@@ -71,21 +76,19 @@ class ReservasRepository extends Repository
     {
         $built = SearchQueryBuilder::build(ReservaSearchValidator::definitions(), $filtros);
 
-        $sql = self::sqlConParticipantes();
-        if(!empty($built['joins'])) {
-            $sql .= " " . implode(" ", $built['joins']);
-        }
+        $filtro = $built['joins'] === [] ? "" : " " . implode(" ", $built['joins']);
         if(!empty($built['where'])) {
-            $sql .= " WHERE " . implode(" AND ", $built['where']);
+            $filtro .= " WHERE " . implode(" AND ", $built['where']);
         }
-        $sql .= self::ORDEN;
+        $sql = self::sqlConParticipantes() . $filtro . self::ORDEN;
 
         return $this->findPaginatedByQueryAs(
             $sql,
             static fn(array $row): ReservaConParticipantes => ReservaConParticipantes::fromDatabase($row),
             $built['params'],
             $page,
-            $limit
+            $limit,
+            self::SQL_CONTEO . $filtro
         );
     }
 
@@ -351,7 +354,8 @@ class ReservasRepository extends Repository
             FROM reservas r
             JOIN usuario pac  ON pac.id  = r.idpaciente
             JOIN usuario prof ON prof.id = r.idprofesional
-            WHERE DATE(r.fecha_reserva) = DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+            WHERE r.fecha_reserva >= CURDATE() + INTERVAL 1 DAY
+              AND r.fecha_reserva < CURDATE() + INTERVAL 2 DAY
               AND r.notificado = 0
               AND r.estado = :estado
         ";

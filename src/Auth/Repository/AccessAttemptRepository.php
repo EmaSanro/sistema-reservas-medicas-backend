@@ -94,7 +94,9 @@ class AccessAttemptRepository extends Repository
 
     public function purgeOlderThan(int $hours): void
     {
-        $sql = "DELETE FROM access_attempt WHERE created_at < NOW() - INTERVAL " . (int) $hours . " HOUR";
+        // Por partes: un DELETE enorme frenaria los logins que esten entrando.
+        $sql = "DELETE FROM access_attempt WHERE created_at < NOW() - INTERVAL " . (int) $hours . " HOUR
+                ORDER BY created_at LIMIT 5000";
         $this->prepareAndExecute($sql);
     }
 }
