@@ -4,6 +4,7 @@ namespace App\Reservas\Repository;
 
 use App\Auth\Model\Roles;
 use App\Profesionales\Exceptions\ProfesionalNotFoundException;
+use App\Reservas\Exceptions\ReservaNotFoundException;
 use App\Reservas\Exceptions\UsuarioConReservaException;
 use App\Reservas\Model\EstadoReserva;
 use App\Reservas\Model\RecordatorioReserva;
@@ -32,10 +33,10 @@ class ReservasRepository extends Repository
         JOIN profesional p ON p.idprofesional = r.idprofesional
     ";
 
-    /** Las mas recientes primero; el id desempata para que la paginacion sea estable. */
     /** Los JOIN de la proyeccion no descartan filas (ver arriba): el total se cuenta sin ellos. */
     private const SQL_CONTEO = "SELECT r.id FROM reservas r";
 
+    /** Las mas recientes primero; el id desempata para que la paginacion sea estable. */
     private const ORDEN = " ORDER BY r.fecha_reserva DESC, r.id DESC";
 
     protected function getTableName(): string
@@ -136,16 +137,33 @@ class ReservasRepository extends Repository
     }
 
     /**
-     * Persiste fecha y estado. Si la reserva queda confirmada vuelve a
-     * verificar, bajo el mismo bloqueo que reservar(), que el turno este libre.
+     * Aplica $cambio sobre la reserva releida y bloqueada, y persiste fecha y
+     * estado. Releerla es lo que evita pisar lo que otro request haya hecho
+     * mientras tanto (ej. revivir un turno que el paciente acaba de cancelar).
      *
+     * Si queda confirmada vuelve a verificar, bajo el mismo bloqueo que
+     * reservar(), que el turno este libre.
+     *
+     * @param Reserva $leida la reserva tal como se leyo: solo se usan su id y sus participantes, que no cambian
+     * @param callable(Reserva): void $cambio
      * @throws UsuarioConReservaException
      */
-    public function actualizarReserva(int $id, Reserva $reserva): Reserva
+    public function actualizarReserva(Reserva $leida, callable $cambio): Reserva
     {
-        return $this->runInTransaction(function () use ($id, $reserva): Reserva {
+        return $this->runInTransaction(function () use ($leida, $cambio): Reserva {
+            $id = $leida->getId();
+            // Las cuentas antes que la reserva: el mismo orden que la baja de usuario.
+            $activos = $this->bloquearUsuarios([$leida->getIdPaciente(), $leida->getIdProfesional()]);
+
+            /** @var Reserva|null $reserva */
+            $reserva = $this->findOneByQuery("SELECT * FROM reservas WHERE id = :id FOR UPDATE", ["id" => $id]);
+            if ($reserva === null) {
+                throw new ReservaNotFoundException($id);
+            }
+            $cambio($reserva);
+
             if ($reserva->estaConfirmada()) {
-                $this->bloquearAgendas($reserva);
+                $this->asegurarCuentasActivas($reserva, $activos);
                 $this->asegurarTurnoLibre($reserva, $id);
             }
 
@@ -164,7 +182,6 @@ class ReservasRepository extends Repository
                 ]
             );
 
-            $reserva->setId($id);
             return $reserva;
         });
     }
@@ -276,8 +293,15 @@ class ReservasRepository extends Repository
      */
     private function bloquearAgendas(Reserva $reserva): void
     {
-        $activos = $this->bloquearUsuarios([$reserva->getIdPaciente(), $reserva->getIdProfesional()]);
+        $this->asegurarCuentasActivas(
+            $reserva,
+            $this->bloquearUsuarios([$reserva->getIdPaciente(), $reserva->getIdProfesional()])
+        );
+    }
 
+    /** @param array<int, bool> $activos resultado de bloquearUsuarios() */
+    private function asegurarCuentasActivas(Reserva $reserva, array $activos): void
+    {
         if (!$activos[$reserva->getIdProfesional()]) {
             throw new ProfesionalNotFoundException($reserva->getIdProfesional());
         }

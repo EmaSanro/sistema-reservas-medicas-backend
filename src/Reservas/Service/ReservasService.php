@@ -73,14 +73,18 @@ class ReservasService {
             throw new ForbiddenException("No puedes modificar una reserva que no es tuya!");
         }
 
-        $antes = self::datosAuditables($reserva);
+        // Primero sobre la copia leida, para rechazar lo invalido sin bloquear nada.
         ReservaMapper::fromRequestActualizar($reserva, $request, new DateTimeImmutable());
 
         if($request->getFechaReserva() !== null) {
             $this->validarHorarioDeAtencion($reserva);
         }
 
-        $this->repo->actualizarReserva($id, $reserva);
+        $antes = [];
+        $reserva = $this->repo->actualizarReserva($reserva, static function (Reserva $actual) use ($request, &$antes): void {
+            $antes = self::datosAuditables($actual);
+            ReservaMapper::fromRequestActualizar($actual, $request, new DateTimeImmutable());
+        });
         $this->auditar(Operacion::RESERVA_ACTUALIZACION, $id, $reserva, [
             "cambios" => AuditoriaService::diferencias($antes, self::datosAuditables($reserva)),
         ]);
