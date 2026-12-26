@@ -58,4 +58,42 @@ class AuthController extends BaseController {
             ErrorMiddleware::handleException($e);
         }
     }
+
+    #[OA\Get(
+        path: "/auth/me",
+        summary: "Datos del usuario autenticado",
+        tags: ["Auth"],
+        security: [ ["bearerAuth" => []] ]
+    )]
+    #[OA\Response(
+        response: 200,
+        description: "Datos actuales del usuario dueño del token",
+        content: new OA\JsonContent(ref: "#/components/schemas/UsuarioActualResponse")
+    )]
+    #[OA\Response(
+        response: 401,
+        description: "Token no proporcionado, invalido o expirado",
+        content: new OA\JsonContent(example:["message" => "Token invalido o expirado"])
+    )]
+    #[OA\Response(
+        response: 403,
+        description: "La cuenta se encuentra dada de baja",
+        content: new OA\JsonContent(example:["message" => "Este usuario se encuentra dado de baja"])
+    )]
+    #[OA\Response(
+        response: 404,
+        description: "El usuario del token ya no existe",
+        content: new OA\JsonContent(example:["message" => "Usuario con identificador '10' no encontrado"])
+    )]
+    public function me() {
+        try {
+            $usuario = $this->usuarioAutenticado();
+
+            $response = $this->service->obtenerUsuarioActual((int) $usuario->id);
+
+            $this->jsonResponse(200, $response);
+        } catch (\Throwable $e) {
+            ErrorMiddleware::handleException($e);
+        }
+    }
 }

@@ -1,11 +1,11 @@
 <?php
 namespace App\Profesionales\Exceptions;
 
-use App\Shared\Exceptions\NotFoundException;
+use App\Auth\Exceptions\UsuarioNotFoundException;
 
-class ProfesionalNotFoundException extends NotFoundException {
+class ProfesionalNotFoundException extends UsuarioNotFoundException {
     public function __construct(mixed $identificador)
     {
-        parent::__construct("Profesional", $identificador);
+        parent::__construct($identificador, "Profesional");
     }
 }
