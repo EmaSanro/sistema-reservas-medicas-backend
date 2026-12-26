@@ -14,7 +14,7 @@ class ConsultorioMapper {
             trim($input['direccion']),
             $input['horario_apertura'],
             $input['horario_cierre'],
-            $input['idProfesional'] ?? null
+            isset($input['idProfesional']) ? (int) $input['idProfesional'] : null
         );
     }
 
@@ -55,6 +55,7 @@ class ConsultorioMapper {
         if ($request->getHorarioCierre() !== null) {
             $consultorio->setHorarioCierre($request->getHorarioCierre());
         }
+        $consultorio->validarHorarios();
     }
 
     public static function toResponse(Consultorio $consultorio): RespuestaConsultorio {

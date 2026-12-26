@@ -3,10 +3,11 @@ namespace App\Consultorio\Validators;
 
 use App\Shared\Exceptions\ValidationException;
 use App\Shared\Validators\NumberValidator;
-use DateTime;
+use App\Shared\Validators\Reglas;
+use App\Shared\Validators\Validador;
 
 class ConsultorioValidator {
-    
+
     private const CAMPOS_REQUERIDOS = ["direccion", "ciudad", "horario_apertura", "horario_cierre"];
 
     public static function validarID(string $id) {
@@ -21,93 +22,42 @@ class ConsultorioValidator {
     }
 
     public static function validarRequestCrear(array $input) {
-        $errors = [];
-
-        foreach(self::CAMPOS_REQUERIDOS as $campo) {
-            if(empty($input[$campo]) || !isset($input[$campo])) {
-                $errors[$campo] = ["El campo $campo es requerido"];
-            }
-        }
-        
-        if(!empty($errors)) {
-            throw new ValidationException($errors);
-        }
-
-        if(!is_string($input["ciudad"])) {
-            $errors["ciudad"] = ["El campo ciudad debe ser una cadena de texto."];
-        } elseif (!preg_match("/^[a-zA-ZáéíóúÁÉÍÓÚ\s]+$/", $input["ciudad"])) {
-            $errors["ciudad"] = ["El campo ciudad solo puede contener letras y espacios."];
-        }
-
-        if(!is_string($input["direccion"])) {
-            $errors["direccion"] = ["El campo direccion debe ser una cadena de texto."];
-        } elseif (!preg_match("/^[a-zA-Z0-9áéíóúÁÉÍÓÚ\s]+$/", $input["direccion"])) {
-            $errors["direccion"] = ["El campo direccion solo puede contener letras, números y espacios."];
-        }
-
-        if(!self::validarHorario(($input["horario_apertura"]))) {
-            $errors["horario_apertura"] = ["El campo horario_apertura debe tener formato HH:MM (24hs)."];
-        }
-
-        if(!self::validarHorario(($input["horario_cierre"]))) {
-            $errors["horario_cierre"] = ["El campo horario_cierre debe tener formato HH:MM (24hs)."];
-        } elseif($input["horario_apertura"] >= $input["horario_cierre"]) {
-            $errors["horario_cierre"] = ["El campo horario_cierre debe ser mayor al horario_apertura."];
-        }
-
-        if(isset($input["idProfesional"])) {
-            if(!NumberValidator::esEnteroPositivo($input["idProfesional"])) {
-                $errors["idProfesional"] = ["El campo idProfesional debe ser un número entero positivo."];
-            }
-        }
-        
-        if(!empty($errors)) {
-            throw new ValidationException($errors);
-        }
+        Validador::validar(
+            $input,
+            self::datosConsultorio() + ["idProfesional" => Reglas::enteroPositivo()],
+            self::CAMPOS_REQUERIDOS
+        );
+        self::validarOrdenHorarios($input);
     }
 
     public static function validarRequestActualizar(array $input) {
-        $errors = [];
-
-        if(isset($input["ciudad"])) {
-            if(!is_string($input["ciudad"])) {
-                $errors["ciudad"] = ["El campo ciudad debe ser una cadena de texto."];
-            } elseif (!preg_match("/^[a-zA-ZáéíóúÁÉÍÓÚ\s]+$/", $input["ciudad"])) {
-                $errors["ciudad"] = ["El campo ciudad solo puede contener letras y espacios."];
-            }
-        }
-
-        if(isset($input["direccion"])) {
-            if(!is_string($input["direccion"])) {
-                $errors["direccion"] = ["El campo direccion debe ser una cadena de texto."];
-            } elseif (!preg_match("/^[a-zA-Z0-9áéíóúÁÉÍÓÚ\s]+$/", $input["direccion"])) {
-                $errors["direccion"] = ["El campo direccion solo puede contener letras, números y espacios."];
-            }
-        }
-
-        if(isset($input["horario_apertura"]) && !self::validarHorario(($input["horario_apertura"]))) {
-            $errors["horario_apertura"] = ["El campo horario_apertura debe tener formato HH:MM (24hs)."];
-        }
-
-        if(isset($input["horario_cierre"]) && !self::validarHorario(($input["horario_cierre"]))) {
-            $errors["horario_cierre"] = ["El campo horario_cierre debe tener formato HH:MM (24hs)."];
-        } elseif(isset($input["horario_apertura"], $input["horario_cierre"]) && $input["horario_apertura"] >= $input["horario_cierre"]) {
-            $errors["horario_cierre"] = ["El campo horario_cierre debe ser mayor al horario_apertura."];
-        }
-
-        if(isset($input["idProfesional"])) {
-            if(!NumberValidator::esEnteroPositivo($input["idProfesional"])) {
-                $errors["idProfesional"] = ["El campo idProfesional debe ser un número entero positivo."];
-            }
-        }
-        
-        if(!empty($errors)) {
-            throw new ValidationException($errors);
-        }
+        Validador::validar($input, self::datosConsultorio());
+        self::validarOrdenHorarios($input);
     }
 
-    private static function validarHorario(string $hora) {
-        $d = DateTime::createFromFormat('H:i', $hora);
-        return $d && $d->format('H:i') === $hora;
+    /**
+     * La ciudad usa la regla de direccion y no la de nombre porque hay
+     * ciudades con numeros ("9 de Julio", "25 de Mayo").
+     *
+     * @return array<string, callable(mixed): ?string>
+     */
+    private static function datosConsultorio(): array {
+        return [
+            "ciudad" => Reglas::direccion(60),
+            "direccion" => Reglas::direccion(100),
+            "horario_apertura" => Reglas::horario(),
+            "horario_cierre" => Reglas::horario(),
+        ];
+    }
+
+    /**
+     * Solo cubre el caso en que llegan los dos horarios. Cuando una
+     * actualizacion trae uno solo, el otro esta en la base: esa combinacion
+     * la valida la entidad (Consultorio::validarHorarios).
+     */
+    private static function validarOrdenHorarios(array $input): void {
+        if(isset($input["horario_apertura"], $input["horario_cierre"]) && $input["horario_apertura"] >= $input["horario_cierre"]) {
+            throw ValidationException::forField("horario_cierre", "El horario de cierre debe ser posterior al de apertura");
+        }
     }
 }

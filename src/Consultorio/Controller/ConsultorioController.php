@@ -43,7 +43,7 @@ class ConsultorioController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "Filtro no permitido o valor invalido",
-        content: new OA\JsonContent(example:["ERROR" => "Filtro no permitido"])
+        content: new OA\JsonContent(example:["message" => "Filtro no permitido"])
     )]
     public function listar() {
         try {
@@ -78,7 +78,7 @@ class ConsultorioController extends BaseController {
     #[OA\Response(
         response: 404,
         description: "Consultorio no encontrado",
-        content: new OA\JsonContent(example:["ERROR" => "No se ha encontrado un consultorio con ese id"])
+        content: new OA\JsonContent(example:["message" => "No se ha encontrado un consultorio con ese id"])
     )]
     public function obtenerConsultorioPorId(string $id) {
         try {
@@ -110,18 +110,18 @@ class ConsultorioController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "JSON invalido o datos de registro incompletos/erroneos",
-        content: new OA\JsonContent(example:["ERROR" => "Formato de horario invalido"])
+        content: new OA\JsonContent(example:["message" => "Formato de horario invalido"])
     )]
     #[OA\Response(
         response: 409,
         description: "Conflicto: consultorio ya existente",
-        content: new OA\JsonContent(example:["ERROR" => "Ya existe un consultorio registrado en esa ciudad y direccion"])
+        content: new OA\JsonContent(example:["message" => "Ya existe un consultorio registrado en esa ciudad y direccion"])
     )] 
     public function crearConsultorio() {
         try {
             $usuario = $this->usuarioAutenticado();
 
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
+            $input = $this->jsonBody();
             ConsultorioValidator::validarRequestCrear($input);
 
             $request = ConsultorioMapper::toRequestCrear($input);
@@ -158,23 +158,23 @@ class ConsultorioController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "Peticion erronea: id invalido | json invalido | formato horario invalido",
-        content: new OA\JsonContent(example:["ERROR" => "Datos invalidos"])
+        content: new OA\JsonContent(example:["message" => "Datos invalidos"])
     )]
     #[OA\Response(
         response: 404,
         description: "Consultorio no encontrado",
-        content: new OA\JsonContent(example:["ERROR" => "No se encontro un consultorio para actualizar con ese id"])
+        content: new OA\JsonContent(example:["message" => "No se encontro un consultorio para actualizar con ese id"])
     )]
     #[OA\Response(
         response: 409,
         description: "Conflicto: consultorio existente",
-        content: new OA\JsonContent(example:["ERROR" => "Ya existe un consultorio con la direccion y ciudad ingresadas"])
+        content: new OA\JsonContent(example:["message" => "Ya existe un consultorio con la direccion y ciudad ingresadas"])
     )]
     public function actualizarConsultorio(string $id) {
         try {
             $usuario = $this->usuarioAutenticado();
 
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
+            $input = $this->jsonBody();
             ConsultorioValidator::validarID($id);
             ConsultorioValidator::validarRequestActualizar($input);
     
@@ -208,12 +208,12 @@ class ConsultorioController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "ID invalido",
-        content: new OA\JsonContent(example:["ERROR" => "El id ingresado es invalido"])
+        content: new OA\JsonContent(example:["message" => "El id ingresado es invalido"])
     )]
     #[OA\Response(
         response: 404,
         description: "Consultorio no encontrado",
-        content: new OA\JsonContent(example:["ERROR" => "No se encontro un consultorio para eliminar"])
+        content: new OA\JsonContent(example:["message" => "No se encontro un consultorio para eliminar"])
     )]
     public function borrarConsultorio(string $id) {
         try {
@@ -222,7 +222,7 @@ class ConsultorioController extends BaseController {
 
             $this->service->borrarConsultorio((int) $id, $usuario);
     
-            return $this->jsonResponse(204, "");
+            return $this->noContent();
         } catch (\Throwable $e) {
             ErrorMiddleware::handleException($e);
         }
