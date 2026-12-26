@@ -1,19 +1,32 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Apache no siempre le pasa el header Authorization a PHP.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^(.+?)/?$ index.php [L,QSA,B]
+</IfModule>
 
-    Options -Indexes
+Options -Indexes
 
+# La vista de Swagger se sirve solo a traves de la ruta /api/docs.
+<Files "docs.php">
+    Require all denied
+</Files>
+
+<IfModule mod_headers.c>
     <FilesMatch "\.(ics)$">
         ForceType text/calendar
         Header set Content-Disposition attachment
     </FilesMatch>
-    
-    Header set Access-Control-Allow-Origin "http://localhost:5500"
-    Header set Access-Control-Allow-Methods "GET, POST, PATCH, OPTIONS, PUT, DELETE"
-    Header set Access-Control-Allow-Headers "Content-Type, Authorization, X-Requested-With"
-    
+
+    # CORS se resuelve en App\Middleware\CorsMiddleware (lista blanca por entorno).
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "no-referrer"
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
 </IfModule>

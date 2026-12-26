@@ -16,6 +16,11 @@ RUN docker-php-ext-install pdo_mysql mysqli gd xml
 RUN a2enmod rewrite headers
 RUN sed -ri 's!DocumentRoot /var/www/html!DocumentRoot /var/www/html/public!' /etc/apache2/sites-available/*.conf
 
+# 3b. Hardening: php.ini propio (sin display_errors) y Apache sin banner de version
+COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
+COPY docker/apache-security.conf /etc/apache2/conf-available/zz-security.conf
+RUN a2enconf zz-security
+
 # 4. Descargamos Composer desde su imagen oficial
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
