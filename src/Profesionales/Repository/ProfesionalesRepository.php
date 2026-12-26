@@ -35,7 +35,8 @@ class ProfesionalesRepository extends Repository
 
         $sql = "SELECT " . Usuario::columnasSelect('u') . ", p.profesion FROM usuario u "
              . implode(" ", $joins)
-             . " WHERE " . implode(" AND ", $where);
+             . " WHERE " . implode(" AND ", $where)
+             . " ORDER BY u.id"; // sin orden fijo, una pagina podria repetir u omitir filas
 
         return $this->findPaginatedByQuery($sql, $params, $page, $limit);
     }
