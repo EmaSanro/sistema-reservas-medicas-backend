@@ -10,6 +10,7 @@ require_once __DIR__ . '/ReservasRoutes.php';
 require_once __DIR__ . '/AuthRoutes.php';
 require_once __DIR__ . '/NotasRoutes.php';
 require_once __DIR__ . '/ConsultorioRoutes.php';
+require_once __DIR__ . '/AdminRoutes.php';
 
 $router->get("/api/docs", function() {
     $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
