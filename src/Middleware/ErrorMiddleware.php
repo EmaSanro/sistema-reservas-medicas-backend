@@ -4,6 +4,7 @@ namespace App\Middleware;
 use App\Shared\Exceptions\AlreadyExistsException;
 use App\Shared\Exceptions\AppException;
 use App\Shared\Exceptions\BusinessValidationException;
+use App\Shared\Exceptions\ServicioOcupadoException;
 use App\Shared\Exceptions\ValidationException;
 
 class ErrorMiddleware {
@@ -15,6 +16,11 @@ class ErrorMiddleware {
     }
 
     public static function handleException(\Throwable $e): void {
+        if (!$e instanceof AppException && ServicioOcupadoException::esTransitorio($e)) {
+            self::logException($e);
+            $e = new ServicioOcupadoException($e);
+        }
+
         // Si es una excepción de la app
         if ($e instanceof AppException) {
             $body = [
