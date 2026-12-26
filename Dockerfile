@@ -19,7 +19,8 @@ RUN sed -ri 's!DocumentRoot /var/www/html!DocumentRoot /var/www/html/public!' /e
 # 3b. Hardening: php.ini propio (sin display_errors) y Apache sin banner de version
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
 COPY docker/apache-security.conf /etc/apache2/conf-available/zz-security.conf
-RUN a2enconf zz-security
+COPY docker/apache-limites.conf /etc/apache2/conf-available/zz-limites.conf
+RUN a2enconf zz-security zz-limites
 
 # 4. Descargamos Composer desde su imagen oficial
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
