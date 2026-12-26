@@ -1,0 +1,1541 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "API Reservas medicas",
+        "description": "API para gestionar las reservas medicas",
+        "version": "1.0.0"
+    },
+    "servers": [
+        {
+            "url": "/api",
+            "description": "Prefijo comun de todas las rutas del router"
+        }
+    ],
+    "paths": {
+        "/admin/auditoria": {
+            "get": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Registro de todo lo que se hizo en el sistema",
+                "operationId": "c65c12b98514bc5ed0c2d3322f3b91d2",
+                "parameters": [
+                    {
+                        "name": "operacion",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "entidad",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "entidad_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "actor",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "actor_nombre",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "usuario",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "resultado",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "desde",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "hasta",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Lo mas reciente primero",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/RespuestaEventoAuditoria"
+                                            }
+                                        },
+                                        "total": {
+                                            "type": "integer",
+                                            "example": 42
+                                        },
+                                        "page": {
+                                            "type": "integer",
+                                            "example": 1
+                                        },
+                                        "limit": {
+                                            "type": "integer",
+                                            "example": 10
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Datos, filtros o ID invalidos"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/configuracion/contacto": {
+            "get": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Contacto que ven los usuarios",
+                "operationId": "83bbdb54098bc0bae082e4b6b43bdf70",
+                "responses": {
+                    "200": {
+                        "description": "Contacto vigente",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaContacto"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Cambiar el contacto. Un dato vacio deja de mostrarse",
+                "operationId": "bd0506ca611beff98188a4905ce3660c",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "properties": {
+                                    "email": {
+                                        "type": "string"
+                                    },
+                                    "telefono": {
+                                        "type": "string"
+                                    },
+                                    "horario": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Guardado",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaContacto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Datos, filtros o ID invalidos"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/configuracion/smtp": {
+            "get": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Configuracion de envio. Nunca devuelve usuario ni contraseña",
+                "operationId": "3159db497d8400fe6fd6fed4a284f4e8",
+                "responses": {
+                    "200": {
+                        "description": "Configuracion vigente",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaSmtp"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Cambiar la configuracion de envio",
+                "operationId": "b1770aa67ef8f9e274e28543fa8017f3",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SmtpRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Guardada",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaSmtp"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Datos, filtros o ID invalidos"
+                    },
+                    "422": {
+                        "description": "Contraseña del admin incorrecta, falta la contraseña SMTP, o no se pudo conectar"
+                    },
+                    "429": {
+                        "description": "Demasiados intentos"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/correos": {
+            "get": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Historial de correos",
+                "operationId": "8ca9f0918beb8fe11cfa7aa962de89cd",
+                "parameters": [
+                    {
+                        "name": "estado",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "tipo",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "usuario_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Lista paginada",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/RespuestaCorreo"
+                                            }
+                                        },
+                                        "total": {
+                                            "type": "integer",
+                                            "example": 42
+                                        },
+                                        "page": {
+                                            "type": "integer",
+                                            "example": 1
+                                        },
+                                        "limit": {
+                                            "type": "integer",
+                                            "example": 10
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Datos, filtros o ID invalidos"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/usuarios/{id}/correos": {
+            "post": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Enviar un correo a una cuenta",
+                "operationId": "1cd8079f36a01f442ce08570dac6a526",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CorreoRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Enviado",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaCorreo"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Datos, filtros o ID invalidos"
+                    },
+                    "404": {
+                        "description": "La cuenta no existe"
+                    },
+                    "502": {
+                        "description": "El servidor de correo no lo acepto; queda como Fallido en el historial"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/correos/pendientes": {
+            "post": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Enviar una tanda de correos pendientes o fallidos",
+                "operationId": "43b9dfa6fb6a8ff8d5d0afbc3530e12f",
+                "responses": {
+                    "200": {
+                        "description": "Resultado de la tanda",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaEnvios"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/metricas": {
+            "get": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Resumen para el panel",
+                "operationId": "67486c5c44d6e20235a0446f9e392614",
+                "responses": {
+                    "200": {
+                        "description": "usuarios, altas_por_mes, profesionales_por_profesion, reservas, proximos_turnos y correos_por_enviar"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/reservas": {
+            "get": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Todas las reservas",
+                "operationId": "41ebf5259dd748e4137dccc7a87eddb3",
+                "parameters": [
+                    {
+                        "name": "idprofesional",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "idpaciente",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "estado",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "fecha_reserva",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Lista paginada",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/RespuestaReserva"
+                                            }
+                                        },
+                                        "total": {
+                                            "type": "integer",
+                                            "example": 42
+                                        },
+                                        "page": {
+                                            "type": "integer",
+                                            "example": 1
+                                        },
+                                        "limit": {
+                                            "type": "integer",
+                                            "example": 10
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Datos, filtros o ID invalidos"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/usuarios": {
+            "get": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Listar usuarios de cualquier rol",
+                "operationId": "77a406ff013f290dc66da8595cbacba2",
+                "parameters": [
+                    {
+                        "name": "nombre",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "apellido",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "email",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "telefono",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "profesion",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "rol",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "activo",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Lista paginada",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/RespuestaUsuarioAdmin"
+                                            }
+                                        },
+                                        "total": {
+                                            "type": "integer",
+                                            "example": 42
+                                        },
+                                        "page": {
+                                            "type": "integer",
+                                            "example": 1
+                                        },
+                                        "limit": {
+                                            "type": "integer",
+                                            "example": 10
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Datos, filtros o ID invalidos"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Crear una cuenta de cualquier rol",
+                "operationId": "3c80a02cf950af8bb9312b6b865e157c",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CrearUsuarioRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Cuenta creada. La contraseña temporal se informa solo en esta respuesta",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "usuario": {
+                                            "$ref": "#/components/schemas/RespuestaUsuarioAdmin"
+                                        },
+                                        "password_temporal": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Datos, filtros o ID invalidos"
+                    },
+                    "409": {
+                        "description": "El email o el telefono ya estan en uso"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/usuarios/{id}": {
+            "get": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Datos de una cuenta",
+                "operationId": "b8f61c2a90f543213e5837187f17a9cf",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "La cuenta",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaUsuarioAdmin"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La cuenta no existe"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/usuarios/{id}/baja": {
+            "post": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Dar de baja una cuenta",
+                "operationId": "cf4ff75c9802ba1f2e6313e21afcd5e1",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BajaUsuarioRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Dada de baja",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaBaja"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Datos, filtros o ID invalidos"
+                    },
+                    "404": {
+                        "description": "La cuenta no existe"
+                    },
+                    "409": {
+                        "description": "code RESERVAS_FUTURAS con la lista (repetir con cancelar_reservas: true); cuenta ya inactiva; es la propia o el ultimo admin"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/usuarios/{id}/reactivar": {
+            "post": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Reactivar una cuenta dada de baja",
+                "operationId": "8897baa351e84fdf25104b147f64fdf5",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Reactivada",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaUsuarioAdmin"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La cuenta no existe"
+                    },
+                    "409": {
+                        "description": "La cuenta ya esta activa"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/admin/usuarios/{id}/password-temporal": {
+            "post": {
+                "tags": [
+                    "Administracion"
+                ],
+                "summary": "Generar una contraseña temporal",
+                "operationId": "4502210d106972b76347b3b7c8a265fa",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Se informa solo en esta respuesta. Cierra las sesiones abiertas de la cuenta",
+                        "content": {
+                            "application/json": {
+                                "schema": {},
+                                "example": {
+                                    "password_temporal": "..."
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "La cuenta no existe"
+                    },
+                    "409": {
+                        "description": "Es la propia cuenta o esta dada de baja"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "BajaUsuarioRequest": {
+                "required": [
+                    "motivo"
+                ],
+                "properties": {
+                    "motivo": {
+                        "description": "Queda registrado; no se le envia a la persona",
+                        "type": "string",
+                        "example": "Dejó la clínica"
+                    },
+                    "cancelar_reservas": {
+                        "description": "Confirma la cancelacion de sus reservas futuras",
+                        "type": "boolean",
+                        "example": false
+                    }
+                },
+                "type": "object"
+            },
+            "CorreoRequest": {
+                "required": [
+                    "asunto",
+                    "mensaje"
+                ],
+                "properties": {
+                    "asunto": {
+                        "type": "string",
+                        "maxLength": 150,
+                        "example": "Cambio de horario"
+                    },
+                    "mensaje": {
+                        "description": "Texto plano",
+                        "type": "string",
+                        "maxLength": 5000,
+                        "example": "Hola, ..."
+                    }
+                },
+                "type": "object"
+            },
+            "CrearUsuarioRequest": {
+                "required": [
+                    "rol",
+                    "nombre",
+                    "apellido",
+                    "email",
+                    "telefono"
+                ],
+                "properties": {
+                    "rol": {
+                        "type": "string",
+                        "enum": [
+                            "Paciente",
+                            "Profesional",
+                            "Admin"
+                        ],
+                        "example": "Profesional"
+                    },
+                    "nombre": {
+                        "type": "string",
+                        "example": "Roberto"
+                    },
+                    "apellido": {
+                        "type": "string",
+                        "example": "Falcao"
+                    },
+                    "email": {
+                        "type": "string",
+                        "example": "rfalcao@clinica.com"
+                    },
+                    "telefono": {
+                        "type": "string",
+                        "example": "0984728910"
+                    },
+                    "profesion": {
+                        "description": "Obligatoria para un profesional; no va en el resto",
+                        "type": "string",
+                        "example": "Odontologo",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "SmtpRequest": {
+                "required": [
+                    "host",
+                    "port",
+                    "from",
+                    "from_name",
+                    "password_actual"
+                ],
+                "properties": {
+                    "host": {
+                        "type": "string",
+                        "example": "smtp.gmail.com"
+                    },
+                    "port": {
+                        "description": "465 usa SSL y 587 usa TLS",
+                        "type": "integer",
+                        "enum": [
+                            465,
+                            587
+                        ],
+                        "example": 465
+                    },
+                    "from": {
+                        "type": "string",
+                        "example": "avisos@clinica.com"
+                    },
+                    "from_name": {
+                        "type": "string",
+                        "example": "Clínica San Martín"
+                    },
+                    "password_actual": {
+                        "description": "Contraseña del admin que hace el cambio",
+                        "type": "string"
+                    },
+                    "usuario": {
+                        "description": "Solo escritura. Vacio conserva el actual",
+                        "type": "string",
+                        "writeOnly": true
+                    },
+                    "password": {
+                        "description": "Solo escritura. Vacio conserva la actual; obligatoria si cambia el servidor, el puerto o el usuario",
+                        "type": "string",
+                        "writeOnly": true
+                    }
+                },
+                "type": "object"
+            },
+            "RespuestaBaja": {
+                "properties": {
+                    "usuario": {
+                        "$ref": "#/components/schemas/RespuestaUsuarioAdmin"
+                    },
+                    "reservas_canceladas": {
+                        "type": "integer",
+                        "example": 2
+                    },
+                    "correos": {
+                        "$ref": "#/components/schemas/RespuestaEnvios"
+                    }
+                },
+                "type": "object"
+            },
+            "RespuestaContacto": {
+                "description": "Contacto que ven los usuarios. Vacio = no se muestra",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "example": "soporte@clinica.com"
+                    },
+                    "telefono": {
+                        "type": "string",
+                        "example": "+54 291 450-0000"
+                    },
+                    "horario": {
+                        "type": "string",
+                        "example": "Lunes a viernes de 8 a 18"
+                    },
+                    "origen": {
+                        "type": "string",
+                        "enum": [
+                            "panel",
+                            "env"
+                        ]
+                    },
+                    "actualizado_en": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "actualizado_por": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "RespuestaCorreo": {
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "usuario_id": {
+                        "type": "integer",
+                        "example": 10
+                    },
+                    "usuario": {
+                        "type": "string",
+                        "example": "Ana Gómez"
+                    },
+                    "destinatario": {
+                        "type": "string",
+                        "example": "ana@clinica.com"
+                    },
+                    "tipo": {
+                        "type": "string",
+                        "enum": [
+                            "manual",
+                            "baja",
+                            "turno_cancelado"
+                        ]
+                    },
+                    "asunto": {
+                        "type": "string",
+                        "example": "Cambio de horario"
+                    },
+                    "mensaje": {
+                        "type": "string",
+                        "example": "Hola, ..."
+                    },
+                    "estado": {
+                        "type": "string",
+                        "enum": [
+                            "Pendiente",
+                            "Enviando",
+                            "Enviado",
+                            "Fallido"
+                        ]
+                    },
+                    "enviado_por": {
+                        "type": "string",
+                        "example": "Admin General",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "example": "2026-12-26 10:00:00"
+                    },
+                    "enviado_en": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "RespuestaEnvios": {
+                "description": "Resultado de una tanda de envios",
+                "properties": {
+                    "enviados": {
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "fallidos": {
+                        "type": "integer",
+                        "example": 0
+                    },
+                    "restantes": {
+                        "description": "Pendientes o fallidos que quedan en total",
+                        "type": "integer",
+                        "example": 0
+                    }
+                },
+                "type": "object"
+            },
+            "RespuestaEventoAuditoria": {
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 120
+                    },
+                    "operacion": {
+                        "type": "string",
+                        "example": "usuario.baja"
+                    },
+                    "entidad": {
+                        "type": "string",
+                        "example": "usuario"
+                    },
+                    "entidad_id": {
+                        "type": "integer",
+                        "example": 10,
+                        "nullable": true
+                    },
+                    "actor": {
+                        "type": "object",
+                        "example": {
+                            "id": 9,
+                            "nombre": "Admin General",
+                            "rol": "Admin"
+                        }
+                    },
+                    "personas": {
+                        "description": "Cuentas sobre las que se hizo la operacion, con su nombre actual",
+                        "type": "array",
+                        "items": {
+                            "type": "object"
+                        },
+                        "example": [
+                            {
+                                "id": 3,
+                                "nombre": "Ana Gómez",
+                                "rol": "Paciente"
+                            }
+                        ]
+                    },
+                    "resultado": {
+                        "type": "string",
+                        "enum": [
+                            "exito",
+                            "fallo"
+                        ]
+                    },
+                    "detalle": {
+                        "type": "object",
+                        "nullable": true
+                    },
+                    "ip": {
+                        "type": "string",
+                        "example": "127.0.0.1",
+                        "nullable": true
+                    },
+                    "fecha": {
+                        "type": "string",
+                        "example": "2026-12-26 10:00:00"
+                    }
+                },
+                "type": "object"
+            },
+            "RespuestaSmtp": {
+                "description": "Nunca incluye el usuario ni la contraseña SMTP: solo si estan cargados.",
+                "properties": {
+                    "host": {
+                        "type": "string",
+                        "example": "smtp.gmail.com"
+                    },
+                    "port": {
+                        "type": "integer",
+                        "example": 465
+                    },
+                    "seguridad": {
+                        "type": "string",
+                        "enum": [
+                            "ssl",
+                            "tls",
+                            "none"
+                        ]
+                    },
+                    "from": {
+                        "type": "string",
+                        "example": "avisos@clinica.com"
+                    },
+                    "from_name": {
+                        "type": "string",
+                        "example": "Clínica San Martín"
+                    },
+                    "usuario_configurado": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "password_configurada": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "editable": {
+                        "description": "false: falta CONFIG_KEY en el servidor y no se puede guardar",
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "legible": {
+                        "description": "false: lo guardado no se pudo descifrar y hay que cargarlo de nuevo",
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "origen": {
+                        "type": "string",
+                        "enum": [
+                            "panel",
+                            "env"
+                        ]
+                    },
+                    "actualizado_en": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "actualizado_por": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "RespuestaUsuarioAdmin": {
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 10
+                    },
+                    "nombre": {
+                        "type": "string",
+                        "example": "Ana"
+                    },
+                    "apellido": {
+                        "type": "string",
+                        "example": "Gómez"
+                    },
+                    "rol": {
+                        "type": "string",
+                        "example": "Profesional"
+                    },
+                    "email": {
+                        "type": "string",
+                        "example": "ana@clinica.com"
+                    },
+                    "telefono": {
+                        "type": "string",
+                        "example": "2915550000"
+                    },
+                    "activo": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "profesion": {
+                        "description": "Solo profesionales",
+                        "type": "string",
+                        "example": "Odontologa",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "description": "null en las cuentas anteriores a este dato",
+                        "type": "string",
+                        "example": "2026-12-26 10:00:00",
+                        "nullable": true
+                    },
+                    "fecha_baja": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "motivo_baja": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "debe_cambiar_password": {
+                        "type": "boolean",
+                        "example": false
+                    }
+                },
+                "type": "object"
+            },
+            "ActualizarReservaRequest": {
+                "properties": {
+                    "fecha_reserva": {
+                        "type": "string",
+                        "example": "2026-03-15 18:45:00",
+                        "nullable": true
+                    },
+                    "estado_reserva": {
+                        "type": "string",
+                        "example": "Cancelada",
+                        "nullable": true
+                    }
+                },
+                "type": "object"
+            },
+            "CrearReservaRequest": {
+                "required": [
+                    "idProfesional",
+                    "idPaciente",
+                    "fecha_reserva"
+                ],
+                "properties": {
+                    "idProfesional": {
+                        "type": "integer",
+                        "example": 100
+                    },
+                    "idPaciente": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "fecha_reserva": {
+                        "type": "string",
+                        "example": "2026-03-15 18:45:00"
+                    },
+                    "estado": {
+                        "type": "string",
+                        "example": "Confirmada"
+                    }
+                },
+                "type": "object"
+            },
+            "PacienteReserva": {
+                "description": "Datos del paciente embebidos en una reserva. Lo minimo para renderizar una\nlista sin pedirle al cliente una consulta extra por cada fila.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 24
+                    },
+                    "nombre": {
+                        "type": "string",
+                        "example": "Ana"
+                    },
+                    "apellido": {
+                        "type": "string",
+                        "example": "Torres"
+                    }
+                },
+                "type": "object"
+            },
+            "ProfesionalReserva": {
+                "description": "Datos del profesional embebidos en una reserva. Incluye la profesion porque\nes lo que la UI muestra junto al nombre en el listado del paciente.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 12
+                    },
+                    "nombre": {
+                        "type": "string",
+                        "example": "Lucero"
+                    },
+                    "apellido": {
+                        "type": "string",
+                        "example": "Gimenez"
+                    },
+                    "profesion": {
+                        "type": "string",
+                        "example": "Pediatra"
+                    }
+                },
+                "type": "object"
+            },
+            "RespuestaDisponibilidad": {
+                "description": "Agenda de un profesional para un dia. Solo informa horas libres u\nocupadas: nunca quien tiene cada turno.",
+                "properties": {
+                    "fecha": {
+                        "type": "string",
+                        "example": "2026-12-24"
+                    },
+                    "horario_apertura": {
+                        "type": "string",
+                        "example": "08:00"
+                    },
+                    "horario_cierre": {
+                        "type": "string",
+                        "example": "16:00"
+                    },
+                    "duracion_minutos": {
+                        "type": "integer",
+                        "example": 30
+                    },
+                    "turnos": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TurnoDisponible"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "RespuestaReserva": {
+                "description": "Forma unica de una reserva en la API: los participantes vienen anidados y ya\nresueltos por JOIN, para que el cliente no tenga que pedirlos aparte.",
+                "properties": {
+                    "idReserva": {
+                        "type": "integer",
+                        "example": 15
+                    },
+                    "paciente": {
+                        "$ref": "#/components/schemas/PacienteReserva"
+                    },
+                    "profesional": {
+                        "$ref": "#/components/schemas/ProfesionalReserva"
+                    },
+                    "fecha_reserva": {
+                        "type": "string",
+                        "example": "2026-04-18 15:00:00"
+                    },
+                    "estado": {
+                        "type": "string",
+                        "example": "Confirmada"
+                    }
+                },
+                "type": "object"
+            },
+            "TurnoDisponible": {
+                "properties": {
+                    "hora": {
+                        "description": "Hora de inicio del turno (HH:MM)",
+                        "type": "string",
+                        "example": "09:30"
+                    },
+                    "disponible": {
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "type": "object"
+            }
+        },
+        "securitySchemes": {
+            "bearerAuth": {
+                "type": "http",
+                "description": "Ingresa tu token JWT aquí para autenticarte. Cualquier ruta protegida responde 401 si el token falta, es inválido o venció, y también si la cuenta fue dada de baja: en ese caso el cuerpo trae code USUARIO_INACTIVO y el contacto de la clínica (ver el schema ErrorAutenticacion).",
+                "bearerFormat": "JWT",
+                "scheme": "bearer"
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "Administracion",
+            "description": "Administracion"
+        }
+    ]
+}
