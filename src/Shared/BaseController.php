@@ -2,6 +2,7 @@
 namespace App\Shared;
 
 use App\Security\RequestContext;
+use App\Shared\Exceptions\InvalidRequestBodyException;
 use OpenApi\Attributes as OA;
 #[OA\Info(version: "1.0.0", title: "API Reservas medicas", description: "API para gestionar las reservas medicas")]
 #[OA\Server(url: "/api", description: "Prefijo comun de todas las rutas del router")]
@@ -19,6 +20,12 @@ abstract class BaseController {
     protected const LIMIT_DEFAULT = 10;
     protected const LIMIT_MAX = 100;
 
+    /** Profundidad maxima de anidamiento aceptada en un body JSON. */
+    private const JSON_MAX_DEPTH = 16;
+
+    /** request_parse_body() consume el stream: solo se puede invocar una vez por request. */
+    private static bool $multipartParseado = false;
+
     /**
      * Usuario autenticado por el Router. Solo disponible en rutas registradas con roles.
      */
@@ -29,8 +36,129 @@ abstract class BaseController {
     protected function jsonResponse(int $code, mixed $response) {
         http_response_code($code);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode($response, JSON_UNESCAPED_UNICODE);
+        // SUBSTITUTE: un byte invalido en un dato no puede dejar la respuesta vacia.
+        echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         exit;
+    }
+
+    /**
+     * 204: la operacion salio bien y no hay nada que devolver. Un 204 no
+     * puede llevar cuerpo, por eso no pasa por jsonResponse().
+     */
+    protected function noContent() {
+        http_response_code(204);
+        header_remove('Content-Type');
+        exit;
+    }
+
+    /**
+     * Cuerpo JSON del request como array asociativo.
+     *
+     * Un body vacio equivale a "sin campos" (los validators deciden si falta
+     * algo obligatorio). Un JSON mal formado o que no sea un objeto
+     * ("hola", 5, [1,2]) se rechaza aca: los validators y mappers asumen
+     * siempre un array campo => valor.
+     *
+     * @return array<string, mixed>
+     * @throws InvalidRequestBodyException
+     */
+    protected function jsonBody(): array {
+        $raw = file_get_contents('php://input');
+        if ($raw === false || trim($raw) === '') {
+            return [];
+        }
+
+        try {
+            $data = json_decode($raw, true, self::JSON_MAX_DEPTH, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw new InvalidRequestBodyException("El cuerpo de la solicitud no es un JSON válido");
+        }
+
+        if (!is_array($data) || ($data !== [] && array_is_list($data))) {
+            throw new InvalidRequestBodyException("El cuerpo de la solicitud debe ser un objeto JSON");
+        }
+
+        return $data;
+    }
+
+    /**
+     * Campos del request para endpoints que aceptan archivos: llegan como
+     * multipart/form-data cuando hay adjuntos y como JSON cuando no.
+     *
+     * @return array<string, mixed>
+     * @throws InvalidRequestBodyException
+     */
+    protected function requestFields(): array {
+        if (!$this->esMultipart()) {
+            return $this->jsonBody();
+        }
+
+        $this->parsearMultipart();
+        return $_POST;
+    }
+
+    /**
+     * Archivos subidos bajo $campo, normalizados a una lista de entradas con
+     * la forma de $_FILES (name, type, tmp_name, error, size), se haya
+     * enviado uno solo ("campo") o varios ("campo[]").
+     *
+     * @return list<array{name: string, type: string, tmp_name: string, error: int, size: int}>
+     * @throws InvalidRequestBodyException
+     */
+    protected function archivosSubidos(string $campo): array {
+        if (!$this->esMultipart()) {
+            return [];
+        }
+        $this->parsearMultipart();
+
+        $files = $_FILES[$campo] ?? null;
+        if (!is_array($files) || !isset($files["name"])) {
+            return [];
+        }
+
+        // Un solo archivo llega con valores escalares; varios, con arrays paralelos.
+        $claves = ["name", "type", "tmp_name", "error", "size"];
+        if (!is_array($files["name"])) {
+            $files = array_map(static fn($valor) => [$valor], array_intersect_key($files, array_flip($claves)));
+        }
+
+        $archivos = [];
+        foreach (array_keys($files["name"]) as $i) {
+            // Tampoco se aceptan estructuras anidadas (campo[a][b]).
+            if (!is_string($files["name"][$i]) || $files["error"][$i] === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            $archivos[] = [
+                "name" => $files["name"][$i],
+                "type" => (string) $files["type"][$i],
+                "tmp_name" => (string) $files["tmp_name"][$i],
+                "error" => (int) $files["error"][$i],
+                "size" => (int) $files["size"][$i],
+            ];
+        }
+
+        return $archivos;
+    }
+
+    private function esMultipart(): bool {
+        return str_starts_with(strtolower($_SERVER['CONTENT_TYPE'] ?? ''), 'multipart/form-data');
+    }
+
+    /**
+     * PHP solo completa $_POST y $_FILES en un POST. En PUT/PATCH hay que
+     * pedirle explicitamente que parsee el multipart.
+     */
+    private function parsearMultipart(): void {
+        if (self::$multipartParseado || ($_SERVER['REQUEST_METHOD'] ?? 'POST') === 'POST') {
+            return;
+        }
+
+        try {
+            [$_POST, $_FILES] = request_parse_body();
+        } catch (\Throwable) {
+            throw new InvalidRequestBodyException("No se pudo procesar el formulario enviado");
+        }
+        self::$multipartParseado = true;
     }
 
     protected function paginatedResponse(int $code, array $data, int $total, int $page, int $limit) {
