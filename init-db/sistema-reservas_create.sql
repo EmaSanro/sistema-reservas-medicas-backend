@@ -58,7 +58,7 @@ CREATE TABLE usuario (
     email varchar(150) NOT NULL,
     telefono varchar(45) NOT NULL,
     password varchar(150)  NOT NULL,
-    activo bool  NOT NULL,
+    activo bool  NOT NULL DEFAULT TRUE,
     motivo_baja varchar(255)  NULL,
     fecha_baja datetime  NULL,
     INDEX usuario_ak_rol(rol),
