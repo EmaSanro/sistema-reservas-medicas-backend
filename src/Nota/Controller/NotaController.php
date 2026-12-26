@@ -11,12 +11,15 @@ use OpenApi\Attributes as OA;
 
 class NotaController extends BaseController {
 
+    /** Nombre del campo multipart con los adjuntos ("archivos" o "archivos[]"). */
+    private const CAMPO_ARCHIVOS = "archivos";
+
     public function __construct(private NotaService $service, private ArchivoNotaService $archivoService) {}
 
     #[OA\Post(
         path: "/notas",
         summary: "Crear una nota sobre una reserva propia",
-        description: "Solo el profesional dueño de la reserva puede crear la nota. La respuesta separa la nota guardada de los adjuntos que fallaron.",
+        description: "Solo el profesional dueño de la reserva puede crear la nota. La respuesta separa la nota guardada de los adjuntos que fallaron. Sin adjuntos alcanza con un body JSON. Para subir archivos (PDF, JPG o PNG de hasta 5MB, máximo 10 por solicitud) se envía multipart/form-data con los mismos campos más los archivos en \"archivos[]\".",
         tags: ["Notas"],
         security: [ ["bearerAuth" => []] ]
     )]
@@ -50,9 +53,9 @@ class NotaController extends BaseController {
     public function crearNota() {
         try {
             $usuario = $this->usuarioAutenticado();
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
+            $input = $this->requestFields();
             NotaValidator::validarRequestCrear($input);
-            $archivos = $this->procesarArchivos();
+            $archivos = $this->archivosSubidos(self::CAMPO_ARCHIVOS);
     
             $nota = $this->service->crearNota(NotaMapper::toRequestCrear($input), $archivos, $usuario);
     
@@ -154,11 +157,11 @@ class NotaController extends BaseController {
     public function actualizarNota(string $id) {
         try {
             $usuario = $this->usuarioAutenticado();
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
+            $input = $this->requestFields();
             NotaValidator::validarID($id);
             NotaValidator::validarRequestActualizar($input);
     
-            $archivos = $this->procesarArchivos();
+            $archivos = $this->archivosSubidos(self::CAMPO_ARCHIVOS);
             
             $notaActualizada = $this->service->actualizarNota((int) $id, NotaMapper::toRequestActualizar($input), $usuario, $archivos);
     
@@ -246,18 +249,17 @@ class NotaController extends BaseController {
             $usuario = $this->usuarioAutenticado();
 
             $archivo = $this->archivoService->obtenerArchivoNota((int) $idNota, (int) $idArchivo, $usuario);
-    
-            if(!file_exists($archivo->getRuta())) {
-                return $this->jsonResponse(404, ["ERROR" => "Archivo no encontrado"]);
-            }
-    
+            $ruta = $this->archivoService->rutaFisica($archivo);
+
             $modo = isset($_GET["preview"]) ? "inline" : "attachment";
-    
+
             header("Content-Type: {$archivo->getTipoArchivo()}");
-            header("Content-Disposition: $modo; filename='{$archivo->getNombreOriginal()}'");
-            header("Content-Length: {$archivo->getPeso()}");
-            
-            readfile($archivo->getRuta());
+            header("Content-Disposition: " . self::contentDisposition($modo, $archivo->getNombreOriginal()));
+            header("Content-Length: " . filesize($ruta));
+            // Historia clinica: ni el navegador ni un proxy deben guardar copia.
+            header("Cache-Control: private, no-store");
+
+            readfile($ruta);
             exit;
         } catch (\Throwable $e) {
             ErrorMiddleware::handleException($e);
@@ -313,45 +315,24 @@ class NotaController extends BaseController {
     
             $usuario = $this->usuarioAutenticado();
 
-            $this->archivoService->eliminarArchivoNota($idArchivo, $idNota, $usuario);
+            $this->archivoService->eliminarArchivoNota((int) $idArchivo, (int) $idNota, $usuario);
     
-            return $this->jsonResponse(204, "");
+            return $this->noContent();
         } catch (\Throwable $e) {
             ErrorMiddleware::handleException($e);
         }
     }
 
-    private function procesarArchivos() {
-        if(empty($_FILES)) {
-            return [];
-        }
+    /**
+     * Arma el header Content-Disposition con el nombre original del archivo.
+     *
+     * El nombre lo eligio quien subio el archivo, asi que no puede ir tal cual
+     * dentro de un header: "filename" lleva una version reducida a ASCII
+     * seguro y "filename*" el nombre real codificado (RFC 6266).
+     */
+    private static function contentDisposition(string $modo, string $nombre): string {
+        $ascii = preg_replace('/[^A-Za-z0-9._-]/', '_', $nombre) ?: 'archivo';
 
-        $archivos = [];
-        $files = $_FILES["archivos"];
-
-        if(!is_array($files["name"])) {
-            if($files["error"] === UPLOAD_ERR_OK) {
-                $archivos[] = $files;
-            }
-            return $archivos;
-        }
-
-        $count = count($files["name"]);
-
-        for($i = 0; $i < $count; $i++) {
-            if($files["error"][$i] === UPLOAD_ERR_NO_FILE) {
-                continue;
-            }
-
-            $archivos[] = [
-                "name" => $files["name"][$i],
-                "type" => $files["type"][$i],
-                "tmp_name" => $files["tmp_name"][$i],
-                "error" => $files["error"][$i],
-                "size" => $files["size"][$i],
-            ];
-        }
-
-        return $archivos;
+        return sprintf("%s; filename=\"%s\"; filename*=UTF-8''%s", $modo, $ascii, rawurlencode($nombre));
     }
 }

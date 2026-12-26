@@ -2,9 +2,12 @@
 namespace App\Nota\Model;
 
 use App\Shared\Entity;
+use App\Shared\Exceptions\BusinessValidationException;
 
 class Nota extends Entity
 {
+    private const TEXTO_NOTA_MAX_BYTES = 65535;
+
     private string $motivo_visita;
     private string $texto_nota;
     private int $reserva_id;
@@ -32,6 +35,10 @@ class Nota extends Entity
 
     public function setTextoNota(string $texto_nota): void
     {
+        // La columna es TEXT: su limite se mide en bytes, no en caracteres.
+        if (strlen($texto_nota) > self::TEXTO_NOTA_MAX_BYTES) {
+            throw new BusinessValidationException("El texto de la nota es demasiado largo", 'texto_nota');
+        }
         $this->texto_nota = $texto_nota;
     }
 

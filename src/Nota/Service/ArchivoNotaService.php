@@ -2,7 +2,6 @@
 namespace App\Nota\Service;
 
 use App\Auth\Exceptions\ForbiddenException;
-use App\Reservas\Model\Reserva;
 use App\Nota\DTOs\Response\RespuestaArchivoNota;
 use App\Nota\Exceptions\ArchivoNotFoundException;
 use App\Nota\Exceptions\NotaNotFoundException;
@@ -10,13 +9,19 @@ use App\Nota\Exceptions\SubidaArchivoException;
 use App\Nota\Mapper\ArchivoNotaMapper;
 use App\Nota\Model\ArchivoNota;
 use App\Nota\Model\Nota;
+use App\Nota\Model\TiposArchivosPermitidos;
 use App\Nota\Repository\ArchivoNotaRepository;
 use App\Nota\Repository\NotaRepository;
 use App\Nota\Validators\ArchivoNotaValidator;
+use App\Reservas\Model\Reserva;
 use App\Reservas\Repository\ReservasRepository;
+use App\Security\UsuarioAutenticado;
 
 class ArchivoNotaService {
-    private const RUTA_BASE = __DIR__ . '/../../../storage/';
+    /** Fuera del DocumentRoot: los adjuntos solo salen por el endpoint autenticado. */
+    private const RUTA_BASE = __DIR__ . '/../../../storage';
+
+    private const NOMBRE_MAX_CARACTERES = 255;
 
     public function __construct(
         private ArchivoNotaRepository $repo,
@@ -25,39 +30,34 @@ class ArchivoNotaService {
     ) {}
 
     public function guardarArchivo(int $idNota, array $archivo): RespuestaArchivoNota {
-        ArchivoNotaValidator::validarArchivo($archivo);
+        $tipo = ArchivoNotaValidator::validarArchivo($archivo);
 
-        // Generar nombre único
-        $extension = pathinfo($archivo['name'], PATHINFO_EXTENSION);
-        $nombreSistema = uniqid() . '_' . bin2hex(random_bytes(8)) . '.' . $extension;
-        
-        // Crear estructura de carpetas por año/mes
-        $year = date('Y');
-        $month = date('m');
-        $directorioDestino = self::RUTA_BASE . "{$year}/{$month}/";
-        
-        if (!is_dir($directorioDestino)) {
-            mkdir($directorioDestino, 0755, true);
-        }
-        
-        $rutaCompleta = "$directorioDestino$nombreSistema";
-        
-        // Mover archivo
+        // El nombre en disco no deriva de nada que envie el cliente: es
+        // aleatorio y su extension sale del tipo detectado.
+        $nombreSistema = bin2hex(random_bytes(16)) . '.' . TiposArchivosPermitidos::extensionPrincipal($tipo);
+        $rutaCompleta = $this->directorioDelMes() . DIRECTORY_SEPARATOR . $nombreSistema;
+
         if (!move_uploaded_file($archivo['tmp_name'], $rutaCompleta)) {
             throw new SubidaArchivoException("Error al subir el archivo");
         }
 
-        $adjunto = ArchivoNotaMapper::toArchivoNota([
-            "nombreOriginal" => $archivo["name"],
-            "nombreSistema" => $nombreSistema,
-            "ruta" => $rutaCompleta,
-            "tipo" => $archivo["type"],
-            "tamanio" => $archivo["size"],
-            "fechaSubida" => date("Y-m-d H:i:s"),
-            "idNota" => $idNota
-        ]);
+        try {
+            $adjunto = ArchivoNotaMapper::toArchivoNota([
+                "nombreOriginal" => self::sanitizarNombre($archivo["name"]),
+                "nombreSistema" => $nombreSistema,
+                "ruta" => $rutaCompleta,
+                "tipo" => $tipo,
+                "tamanio" => filesize($rutaCompleta),
+                "fechaSubida" => date("Y-m-d H:i:s"),
+                "idNota" => $idNota
+            ]);
 
-        $archivoGuardado = $this->repo->guardarArchivo($adjunto);
+            $archivoGuardado = $this->repo->guardarArchivo($adjunto);
+        } catch (\Throwable $e) {
+            // Sin la fila en la base el archivo quedaria huerfano en disco.
+            @unlink($rutaCompleta);
+            throw $e;
+        }
 
         return ArchivoNotaMapper::toResponse($archivoGuardado);
     }
@@ -70,52 +70,103 @@ class ArchivoNotaService {
         return array_map(fn($archivo): RespuestaArchivoNota => ArchivoNotaMapper::toResponse($archivo), $archivos);
     }
 
-    public function obtenerArchivoNota(int $idNota, int $idArchivo, mixed $usuario): ArchivoNota {
-        /** @var ArchivoNota $archivo */
-        $archivo = $this->repo->findById($idArchivo);
-        if(!$archivo) {
-            throw new ArchivoNotFoundException($idArchivo);
+    public function obtenerArchivoNota(int $idNota, int $idArchivo, UsuarioAutenticado $usuario): ArchivoNota {
+        return $this->obtenerArchivoPropio($idNota, $idArchivo, $usuario, "No tienes permisos para descargar archivos que no son tuyos!");
+    }
+
+    /**
+     * Ruta en disco de un adjunto, verificando que exista y que este dentro
+     * del directorio de almacenamiento. La ruta sale de la base, pero se
+     * valida igual: si una fila se corrompe, este metodo no puede terminar
+     * sirviendo un archivo arbitrario del servidor.
+     *
+     * @throws ArchivoNotFoundException
+     */
+    public function rutaFisica(ArchivoNota $archivo): string {
+        $base = realpath(self::RUTA_BASE);
+        $ruta = realpath($archivo->getRuta());
+
+        if ($base === false || $ruta === false || !is_file($ruta) || !str_starts_with($ruta, $base . DIRECTORY_SEPARATOR)) {
+            throw new ArchivoNotFoundException($archivo->getId());
         }
-        if($archivo->getNotaId() != $idNota) {
+
+        return $ruta;
+    }
+
+    public function eliminarArchivoNota(int $idArchivo, int $idNota, UsuarioAutenticado $usuario): void {
+        $archivo = $this->obtenerArchivoPropio($idNota, $idArchivo, $usuario, "No puedes eliminar archivos ajenos!");
+
+        // Primero la fila: si el DELETE falla, el archivo sigue en disco y
+        // nada queda apuntando a un adjunto que ya no existe.
+        $this->repo->eliminarArchivo($idArchivo);
+
+        try {
+            @unlink($this->rutaFisica($archivo));
+        } catch (ArchivoNotFoundException) {
+            // Ya no estaba en disco: no hay nada mas que limpiar.
+        }
+    }
+
+    /**
+     * Resuelve el adjunto solo si pertenece a la nota indicada y esa nota es
+     * de una reserva del profesional que hace el request.
+     */
+    private function obtenerArchivoPropio(int $idNota, int $idArchivo, UsuarioAutenticado $usuario, string $mensajeSinPermiso): ArchivoNota {
+        /** @var Nota|null $nota */
+        $nota = $this->notaRepo->findById($idNota);
+        if(!$nota) {
             throw new NotaNotFoundException($idNota);
         }
 
-        /** @var Nota $nota */
-        $nota = $this->notaRepo->findById($idNota);
-        /** @var Reserva $reserva */
+        /** @var Reserva|null $reserva */
         $reserva = $this->reservaRepo->findById($nota->getReservaId());
-        if($reserva->getIdProfesional() != $usuario->id) {
-            throw new ForbiddenException("No tienes permisos para descargar archivos que no son tuyos!");
+        if(!$reserva || $reserva->getIdProfesional() !== $usuario->id) {
+            throw new ForbiddenException($mensajeSinPermiso);
+        }
+
+        /** @var ArchivoNota|null $archivo */
+        $archivo = $this->repo->findById($idArchivo);
+        if(!$archivo || $archivo->getNotaId() !== $idNota) {
+            throw new ArchivoNotFoundException($idArchivo);
         }
 
         return $archivo;
     }
 
-    public function eliminarArchivoNota(int $id, int $idNota, mixed $usuario): void {
-        /** @var ArchivoNota $archivo */
-        $archivo = $this->repo->findById($id);
+    /**
+     * Directorio año/mes donde se guardan las subidas, creado si hace falta.
+     */
+    private function directorioDelMes(): string {
+        $directorio = self::RUTA_BASE . DIRECTORY_SEPARATOR . date('Y') . DIRECTORY_SEPARATOR . date('m');
 
-        if(!$archivo) {
-            throw new ArchivoNotFoundException($id);
-        }
-        /** @var Nota $nota */
-        $nota = $this->notaRepo->findById($archivo->getNotaId());
-
-        if($nota->getId() != $idNota) {
-            throw new NotaNotFoundException($idNota);
-        }
-            
-        /** @var Reserva $reserva */
-        $reserva = $this->reservaRepo->findById($nota->getReservaId());
-
-        if($reserva->getIdProfesional() != $usuario->id) {
-            throw new ForbiddenException("No puedes eliminar archivos ajenos!");
+        // Doble is_dir para tolerar que otro request lo cree entre medio.
+        if (!is_dir($directorio) && !@mkdir($directorio, 0750, true) && !is_dir($directorio)) {
+            throw new SubidaArchivoException("Error al subir el archivo");
         }
 
-        if(file_exists($archivo->getRuta())) {
-            unlink($archivo->getRuta());
+        return realpath($directorio);
+    }
+
+    /**
+     * El nombre original solo se guarda para mostrarlo y proponerlo al
+     * descargar. Se le quita cualquier ruta y caracter de control.
+     */
+    public static function sanitizarNombre(string $nombre): string {
+        // Un cliente puede mandar el nombre en otra codificacion: los bytes
+        // que no son UTF-8 valido romperian el JSON de la respuesta.
+        $nombre = str_replace('\\', '/', mb_scrub($nombre, 'UTF-8'));
+
+        // No se usa basename(): depende del locale y come caracteres multibyte.
+        $ultimaBarra = strrpos($nombre, '/');
+        if ($ultimaBarra !== false) {
+            $nombre = substr($nombre, $ultimaBarra + 1);
+        }
+        $nombre = trim(preg_replace('/[\x00-\x1F\x7F]/u', '', $nombre) ?? '');
+
+        if ($nombre === '') {
+            return 'archivo';
         }
 
-        $this->repo->eliminarArchivo($id);
+        return mb_substr($nombre, -self::NOMBRE_MAX_CARACTERES);
     }
 }

@@ -34,7 +34,7 @@ class NotaMapper {
         return new CrearNotaRequest(
             trim($data['motivo_visita']),
             trim($data['texto_nota']),
-            $data['reserva_id']
+            (int) $data['reserva_id']
         );
     }
 
