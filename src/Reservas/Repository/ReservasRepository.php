@@ -280,6 +280,8 @@ class ReservasRepository extends Repository
     {
         $sql = "
             SELECT r.id,
+                   r.idpaciente,
+                   r.idprofesional,
                    r.fecha_reserva,
                    CONCAT(pac.nombre, ' ', pac.apellido) AS paciente,
                    pac.email,

@@ -1,32 +1,42 @@
 <?php
+
 namespace AppConfig;
 
+use App\Shared\Mail\ConfiguracionSmtp;
 use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
+use RuntimeException;
 
 class MailerConfig {
+    /** Un servidor que no responde no puede dejar colgado el request. */
+    private const TIMEOUT_SEGUNDOS = 15;
 
-    public static function getMailer() {
-        $mail = new PHPMailer(true);
-
-        Env::load();
-
-        $SMTP_HOST = Env::require("SMTP_HOST");
-        $SMTP_USER = Env::require("SMTP_USER");
-        $SMTP_PASS = Env::require("SMTP_PASS");
-        try {
-            $mail->isSMTP();
-            $mail->Host = $SMTP_HOST;
-            $mail->SMTPAuth = true;
-            $mail->Username = $SMTP_USER;
-            $mail->Password = $SMTP_PASS;
-            $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
-            $mail->Port = 465;
-            $mail->setFrom(Env::get("MAIL_FROM", $SMTP_USER), Env::get("MAIL_FROM_NAME", "Sistema de Reservas"));
-            return $mail;
-        } catch (\Exception $e) {
-            throw new \Exception("Mailer Error: $mail->ErrorInfo");
+    public static function getMailer(ConfiguracionSmtp $config): PHPMailer {
+        if ($config->host === '') {
+            throw new RuntimeException("No hay un servidor de correo configurado");
         }
-    }
 
+        $mail = new PHPMailer(true);
+        $mail->isSMTP();
+        $mail->CharSet = PHPMailer::CHARSET_UTF8;
+        $mail->Host = $config->host;
+        $mail->Port = $config->port;
+        $mail->Timeout = self::TIMEOUT_SEGUNDOS;
+        $mail->SMTPKeepAlive = true;
+
+        if ($config->seguridad === ConfiguracionSmtp::SIN_CIFRADO) {
+            $mail->SMTPSecure = '';
+            $mail->SMTPAutoTLS = false;
+        } else {
+            $mail->SMTPSecure = $config->seguridad === ConfiguracionSmtp::TLS
+                ? PHPMailer::ENCRYPTION_STARTTLS
+                : PHPMailer::ENCRYPTION_SMTPS;
+        }
+
+        $mail->SMTPAuth = $config->usuario !== '';
+        $mail->Username = $config->usuario;
+        $mail->Password = $config->password;
+        $mail->setFrom($config->from !== '' ? $config->from : $config->usuario, $config->fromName);
+
+        return $mail;
+    }
 }
