@@ -239,6 +239,25 @@ wait
 BODY=$(mysql_stack -N -e "SELECT COUNT(*) FROM sistemareservas.reservas WHERE idprofesional = 7 AND fecha_reserva = '$DIA 15:00:00' AND estado = 'Confirmada'" | tr -d '[:space:]')
 STATUS=$([ "$BODY" = "1" ] && echo 200 || echo 500)
 verificar 200 "12 requests simultáneos dejan exactamente 1 reserva"
+# Gana cualquiera de los dos pacientes: se libera para que lo que sigue no dependa del azar.
+mysql_stack -e "UPDATE sistemareservas.reservas SET estado = 'Cancelada' WHERE idprofesional = 7 AND fecha_reserva = '$DIA 15:00:00'"
+
+# El paciente cancela mientras el profesional reprograma: gana cualquiera de
+# los dos, pero un turno cancelado no puede volver a quedar confirmado.
+BODY=""
+printf '{"fecha_reserva":"%s 16:00"}' "$DIA" > "$TMP/reprogramar.json"
+for i in 1 2 3 4 5 6 7 8; do
+    ID=$(mysql_stack -N -e "INSERT INTO sistemareservas.reservas (idprofesional, idpaciente, fecha_reserva, estado) SELECT idprofesional, idpaciente, '$DIA 13:00:00', 'Confirmada' FROM sistemareservas.reservas WHERE id = 1; SELECT LAST_INSERT_ID()" | tr -d '[:space:]')
+    curl -s -o "$(ruta "$TMP/cancelar")" -X PUT "$BASE/reservas/cancelar/$ID" -H "Authorization: Bearer $PAC" &
+    curl -s -o /dev/null -X PATCH "$BASE/reservas/$ID" -H "Authorization: Bearer $PROF" -H 'Content-Type: application/json' --data-binary "@$(ruta "$TMP/reprogramar.json")" &
+    wait
+    ESTADO=$(mysql_stack -N -e "SELECT estado FROM sistemareservas.reservas WHERE id = $ID; DELETE FROM sistemareservas.reservas WHERE id = $ID" | tr -d '[:space:]')
+    grep -q 'cancelada!' "$TMP/cancelar" || BODY="$BODY sin-cancelar:$(cat "$TMP/cancelar")"
+    [ "$ESTADO" = "Cancelada" ] || BODY="$BODY $ESTADO"
+done
+STATUS=$([ -z "$BODY" ] && echo 200 || echo 500)
+verificar 200 "reprogramar a la vez que se cancela no revive el turno"
+esperar 200 "una página enorme no rompe la consulta"      GET "/profesionales?page=9223372036854775807" "" "" '"data":[]'
 
 echo "== Notas y adjuntos"
 printf '%%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%%%EOF\n' > "$TMP/real.pdf"
