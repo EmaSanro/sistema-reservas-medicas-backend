@@ -14,6 +14,8 @@ final class RecordatorioReserva {
         public readonly ?string $emailPaciente,
         public readonly ?string $telefonoPaciente,
         public readonly string $nombreProfesional,
+        public readonly int $idPaciente,
+        public readonly int $idProfesional,
     ) {}
 
     public static function fromDatabase(array $row): self {
@@ -27,6 +29,8 @@ final class RecordatorioReserva {
             emailPaciente: $email,
             telefonoPaciente: $telefono,
             nombreProfesional: $row['profesional'],
+            idPaciente: (int) $row['idpaciente'],
+            idProfesional: (int) $row['idprofesional'],
         );
     }
 

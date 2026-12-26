@@ -2,22 +2,10 @@
 namespace App\Profesionales\Mapper;
 
 use App\Profesionales\DTOs\Request\ActualizarProfesionalRequest;
-use App\Profesionales\DTOs\Request\CrearProfesionalRequest;
 use App\Profesionales\DTOs\Response\RespuestaProfesional;
 use App\Profesionales\Model\Profesional;
 
 class ProfesionalMapper {
-
-    public static function toRequestCrear(array $input): CrearProfesionalRequest {
-        return new CrearProfesionalRequest(
-            trim($input["nombre"]),
-            trim($input["apellido"]),
-            trim($input["profesion"]),
-            trim($input["email"]),
-            trim($input["telefono"]),
-            $input["password"]
-        );
-    }
 
     public static function toRequestActualizar(array $input): ActualizarProfesionalRequest {
         return new ActualizarProfesionalRequest(
@@ -26,17 +14,6 @@ class ProfesionalMapper {
             isset($input["profesion"]) ? trim($input["profesion"]) : null,
             isset($input["email"]) ? trim($input["email"]) : null,
             isset($input["telefono"]) ? trim($input["telefono"]) : null
-        );
-    }
-
-    public static function fromRequestCrear(CrearProfesionalRequest $request): Profesional {
-        return Profesional::create(
-            $request->getNombre(),
-            $request->getApellido(),
-            $request->getProfesion(),
-            $request->getEmail(),
-            $request->getTelefono(),
-            password: $request->getPassword()
         );
     }
 

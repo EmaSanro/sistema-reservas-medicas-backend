@@ -27,4 +27,9 @@ final class RequestContext {
     public static function tieneUsuario(): bool {
         return self::$usuario !== null;
     }
+
+    /** IP del cliente, o null en consola. Ver la nota sobre proxies en BaseController::clientIp(). */
+    public static function ip(): ?string {
+        return $_SERVER['REMOTE_ADDR'] ?? null;
+    }
 }

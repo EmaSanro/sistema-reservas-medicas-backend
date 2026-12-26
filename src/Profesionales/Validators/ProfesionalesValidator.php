@@ -9,8 +9,6 @@ use App\Shared\Validators\Validador;
 
 class ProfesionalesValidator {
 
-    private const CAMPOS_REQUERIDOS = ["nombre", "apellido", "email", "telefono", "profesion", "password"];
-
     public static function validarID(string $id) {
         $errors = [];
         if(!NumberValidator::esEnteroPositivo($id)) {
@@ -22,20 +20,8 @@ class ProfesionalesValidator {
         }
     }
 
-    public static function validarRequestCrear(array $input) {
-        Validador::validar(
-            $input,
-            self::datosProfesional() + ["password" => Reglas::password()],
-            self::CAMPOS_REQUERIDOS
-        );
-    }
-
     public static function validarRequestActualizar(array $input) {
         Validador::validar($input, self::datosProfesional());
-    }
-
-    public static function validarInputBajaProfesional(array $input) {
-        Validador::validar($input, UsuarioReglas::baja(), ["motivo"]);
     }
 
     /**

@@ -13,6 +13,8 @@ final class UsuarioAutenticado {
     public function __construct(
         public readonly int $id,
         public readonly string $rol,
+        public readonly string $nombre = '',
+        public readonly bool $debeCambiarPassword = false,
     ) {}
 
     public function esAdmin(): bool {

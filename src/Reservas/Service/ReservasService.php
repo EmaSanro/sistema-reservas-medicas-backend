@@ -1,6 +1,8 @@
 <?php
 namespace App\Reservas\Service;
 
+use App\Auditoria\Model\Operacion;
+use App\Auditoria\Service\AuditoriaService;
 use App\Auth\Exceptions\ForbiddenException;
 use App\Consultorio\Repository\ConsultorioRepository;
 use App\Profesionales\Exceptions\ProfesionalNotFoundException;
@@ -25,6 +27,7 @@ class ReservasService {
         private ReservasRepository $repo,
         private ProfesionalesRepository $profesionalesRepo,
         private ConsultorioRepository $consultorioRepo,
+        private AuditoriaService $auditoria,
     ) {}
 
     public function listar(array $filtros = [], int $page = 1, int $limit = 10): array {
@@ -53,6 +56,8 @@ class ReservasService {
         // misma transaccion: lanza UsuarioConReservaException si esta ocupado.
         $reservaCreada = $this->repo->reservar($reserva);
 
+        $this->auditar(Operacion::RESERVA_CREACION, $reservaCreada->getId(), $reserva, ["fecha_reserva" => $reserva->getFechaReserva()]);
+
         return $this->respuestaDetallada($reservaCreada->getId());
     }
 
@@ -68,6 +73,7 @@ class ReservasService {
             throw new ForbiddenException("No puedes modificar una reserva que no es tuya!");
         }
 
+        $antes = self::datosAuditables($reserva);
         ReservaMapper::fromRequestActualizar($reserva, $request, new DateTimeImmutable());
 
         if($request->getFechaReserva() !== null) {
@@ -75,6 +81,9 @@ class ReservasService {
         }
 
         $this->repo->actualizarReserva($id, $reserva);
+        $this->auditar(Operacion::RESERVA_ACTUALIZACION, $id, $reserva, [
+            "cambios" => AuditoriaService::diferencias($antes, self::datosAuditables($reserva)),
+        ]);
 
         return $this->respuestaDetallada($id);
     }
@@ -95,6 +104,8 @@ class ReservasService {
         if(!$this->repo->cancelarReserva($idReserva)) {
             throw new ReservaAlreadyCancelledException();
         }
+
+        $this->auditar(Operacion::RESERVA_CANCELACION, $idReserva, $reserva, ["fecha_reserva" => $reserva->getFechaReserva()]);
     }
 
     /**
@@ -161,6 +172,16 @@ class ReservasService {
                 'fecha_reserva'
             );
         }
+    }
+
+    /** @param array<string, mixed> $detalle */
+    private function auditar(Operacion $operacion, int $id, Reserva $reserva, array $detalle): void {
+        $this->auditoria->registrar($operacion, $id, $detalle, [$reserva->getIdPaciente(), $reserva->getIdProfesional()]);
+    }
+
+    /** @return array<string, string> */
+    private static function datosAuditables(Reserva $reserva): array {
+        return ["fecha_reserva" => $reserva->getFechaReserva(), "estado" => $reserva->getEstadoReserva()];
     }
 
     /**

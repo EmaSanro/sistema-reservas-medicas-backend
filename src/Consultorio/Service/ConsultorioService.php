@@ -1,6 +1,8 @@
 <?php
 namespace App\Consultorio\Service;
 
+use App\Auditoria\Model\Operacion;
+use App\Auditoria\Service\AuditoriaService;
 use App\Auth\Exceptions\ForbiddenException;
 use App\Consultorio\DTOs\Request\ActualizarConsultorioRequest;
 use App\Consultorio\DTOs\Request\CrearConsultorioRequest;
@@ -23,6 +25,7 @@ class ConsultorioService {
     public function __construct(
         private ConsultorioRepository $repo,
         private ProfesionalesRepository $profesionalesRepo,
+        private AuditoriaService $auditoria,
     ) { }
 
     public function listar(array $filtros = [], int $page = 1, int $limit = 10): array {
@@ -71,11 +74,15 @@ class ConsultorioService {
             throw new ConflictException(self::MENSAJE_YA_TIENE_CONSULTORIO);
         }
 
+        $this->auditar(Operacion::CONSULTORIO_CREACION, $consultorioCreado->getId(), $consultorio, self::datosAuditables($consultorio));
+
         return ConsultorioMapper::toResponse($consultorioCreado);
     }
 
     public function actualizarConsultorio(ActualizarConsultorioRequest $request, int $id, UsuarioAutenticado $usuario): RespuestaConsultorio {
         $consultorio = $this->obtenerPropio($id, $usuario, "No tienes permisos para actualizar un consultorio que no es tuyo!");
+
+        $antes = self::datosAuditables($consultorio);
 
         // Patch sobre la entidad cargada: los campos ausentes conservan su valor.
         ConsultorioMapper::aplicarActualizacion($consultorio, $request);
@@ -87,14 +94,35 @@ class ConsultorioService {
         }
 
         $consultorioActualizado = $this->repo->actualizarConsultorio($consultorio, $id);
+        $this->auditar(Operacion::CONSULTORIO_ACTUALIZACION, $id, $consultorio, [
+            "cambios" => AuditoriaService::diferencias($antes, self::datosAuditables($consultorio)),
+        ]);
 
         return ConsultorioMapper::toResponse($consultorioActualizado);
     }
 
     public function borrarConsultorio(int $id, UsuarioAutenticado $usuario): void {
-        $this->obtenerPropio($id, $usuario, "No puedes eliminar un consultorio ajeno!");
+        $consultorio = $this->obtenerPropio($id, $usuario, "No puedes eliminar un consultorio ajeno!");
 
         $this->repo->borrarConsultorio($id);
+        $this->auditar(Operacion::CONSULTORIO_ELIMINACION, $id, $consultorio, self::datosAuditables($consultorio));
+    }
+
+    /** @param array<string, mixed> $detalle */
+    private function auditar(Operacion $operacion, int $id, Consultorio $consultorio, array $detalle): void {
+        $profesional = $consultorio->getIdProfesional();
+        $this->auditoria->registrar($operacion, $id, $detalle, $profesional === null ? [] : [$profesional]);
+    }
+
+    /** @return array<string, string|int|null> */
+    private static function datosAuditables(Consultorio $consultorio): array {
+        return [
+            "ciudad" => $consultorio->getCiudad(),
+            "direccion" => $consultorio->getDireccion(),
+            "horario_apertura" => $consultorio->getHorarioApertura(),
+            "horario_cierre" => $consultorio->getHorarioCierre(),
+            "id_profesional" => $consultorio->getIdProfesional(),
+        ];
     }
 
     /**

@@ -23,7 +23,7 @@ class AuthRepository extends Repository {
      * deberia tener acceso al hash.
      */
     public function buscarCredenciales(string $emailOTelefono): ?CredencialesUsuario {
-        $sql = "SELECT id, nombre, apellido, rol, email, telefono, activo, password
+        $sql = "SELECT id, nombre, apellido, rol, email, telefono, activo, password, password_actualizada_en
                 FROM usuario
                 WHERE email = :email OR telefono = :telefono
                 LIMIT 1";
@@ -38,14 +38,47 @@ class AuthRepository extends Repository {
 
     /**
      * Lo minimo que necesita el AuthMiddleware en cada request autenticado:
-     * que el usuario exista, si sigue activo y su rol actual.
+     * que el usuario exista, si sigue activo, su rol actual y el estado de su
+     * contraseña. El nombre lo usa la auditoria.
      *
-     * @return array{rol: string, activo: bool}|null
+     * @return array{rol: string, activo: bool, nombre: string, debe_cambiar_password: bool, password_actualizada_en: ?string}|null
      */
     public function obtenerEstadoSesion(int $id): ?array {
-        $row = $this->fetchOneRow("SELECT rol, activo FROM usuario WHERE id = :id", ["id" => $id]);
+        $row = $this->fetchOneRow(
+            "SELECT rol, activo, nombre, apellido, debe_cambiar_password, password_actualizada_en
+             FROM usuario WHERE id = :id",
+            ["id" => $id]
+        );
 
-        return $row === null ? null : ["rol" => $row["rol"], "activo" => (bool) $row["activo"]];
+        return $row === null ? null : [
+            "rol" => $row["rol"],
+            "activo" => (bool) $row["activo"],
+            "nombre" => "{$row["nombre"]} {$row["apellido"]}",
+            "debe_cambiar_password" => (bool) $row["debe_cambiar_password"],
+            "password_actualizada_en" => $row["password_actualizada_en"],
+        ];
+    }
+
+    public function obtenerHash(int $id): ?string {
+        $row = $this->fetchOneRow("SELECT password FROM usuario WHERE id = :id", ["id" => $id]);
+        return $row === null ? null : $row["password"];
+    }
+
+    /**
+     * Cambia la contraseña. password_actualizada_en invalida todos los tokens
+     * emitidos con la anterior (ver AuthMiddleware).
+     *
+     * @return string el nuevo valor de password_actualizada_en
+     */
+    public function actualizarPassword(int $id, string $passwordHash, bool $temporal): string {
+        $this->prepareAndExecute(
+            "UPDATE usuario
+             SET password = :password, debe_cambiar_password = :temporal, password_actualizada_en = NOW(6)
+             WHERE id = :id",
+            ["password" => $passwordHash, "temporal" => (int) $temporal, "id" => $id]
+        );
+
+        return $this->fetchOneRow("SELECT password_actualizada_en FROM usuario WHERE id = :id", ["id" => $id])["password_actualizada_en"];
     }
 
     /**

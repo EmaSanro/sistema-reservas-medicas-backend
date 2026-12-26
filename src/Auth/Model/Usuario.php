@@ -83,17 +83,26 @@ class Usuario extends Entity
         $this->fecha_baja = $fecha_baja;
     }
 
-    public function setPassword(string $password): void
+    /**
+     * La misma politica de setPassword, para quien cambia la contraseña sin
+     * reconstruir la entidad.
+     */
+    public static function validarPassword(string $password, string $campo = 'password'): void
     {
-        $this->minLength($password, 8, 'password');
+        (new self())->setPassword($password, $campo);
+    }
+
+    public function setPassword(string $password, string $campo = 'password'): void
+    {
+        $this->minLength($password, 8, $campo);
         // bcrypt descarta lo que pase de 72 bytes: aceptar mas largo haria
         // que dos passwords distintas funcionen como la misma.
         if (strlen($password) > self::PASSWORD_MAX_BYTES) {
-            throw new BusinessValidationException('La contraseña no puede superar los ' . self::PASSWORD_MAX_BYTES . ' caracteres', 'password');
+            throw new BusinessValidationException('La contraseña no puede superar los ' . self::PASSWORD_MAX_BYTES . ' caracteres', $campo);
         }
-        $this->matchPattern($password, self::PATRON_LOWER_CASE_PASSWORD, 'password', 'La contraseña debe tener al menos una minuscula');
-        $this->matchPattern($password, self::PATRON_UPPER_CASE_PASSWORD, 'password', 'La contraseña debe tener al menos una mayuscula');
-        $this->matchPattern($password, self::PATRON_DIGITO_PASSWORD, 'password', 'La contraseña debe tener al menos un digito');
+        $this->matchPattern($password, self::PATRON_LOWER_CASE_PASSWORD, $campo, 'La contraseña debe tener al menos una minuscula');
+        $this->matchPattern($password, self::PATRON_UPPER_CASE_PASSWORD, $campo, 'La contraseña debe tener al menos una mayuscula');
+        $this->matchPattern($password, self::PATRON_DIGITO_PASSWORD, $campo, 'La contraseña debe tener al menos un digito');
         $this->password = $password;
     }
 

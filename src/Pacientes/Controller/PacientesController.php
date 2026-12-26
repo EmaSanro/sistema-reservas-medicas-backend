@@ -192,45 +192,4 @@ class PacientesController extends BaseController {
             ErrorMiddleware::handleException($e);
         }
     }
-    
-    #[OA\Delete(
-        path: "/pacientes/{id}",
-        summary: "Dar de baja paciente",
-        tags: ["Pacientes"],
-        security: [ ["bearerAuth" => []] ]
-    )]
-    #[OA\Parameter(
-        name: "id",
-        in: "path",
-        required: true,
-        schema: new OA\Schema(type: "integer")
-    )]
-    #[OA\Response(
-        response: 204,
-        description: "Paciente dado de baja correctamente",
-        content: new OA\JsonContent()
-    )]
-    #[OA\Response(
-        response: 400,
-        description: "Solicitud erronea: ID invalido | No hay motivo | motivo muy largo",
-        content: new OA\JsonContent(example:["message" => "ID invalido"])
-    )]
-    #[OA\Response(
-        response: 404,
-        description: "Paciente no encontrado",
-        content: new OA\JsonContent(example:["message" => "No existe un paciente con el id especificado"])
-    )]
-    public function eliminarPaciente(string $id) {
-        try {
-            PacienteValidator::validarID($id);
-            $input = $this->jsonBody();
-            PacienteValidator::validarInputBajaPaciente($input);
-            
-            $this->service->darDeBajaPaciente((int) $id, trim($input["motivo"]));
-
-            return $this->noContent();
-        } catch (\Throwable $e) {
-            ErrorMiddleware::handleException($e);
-        }
-    }
 }

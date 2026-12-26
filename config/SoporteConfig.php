@@ -2,66 +2,62 @@
 namespace AppConfig;
 
 /**
- * Datos de contacto de la clinica que se le muestran a un usuario cuando
- * necesita ayuda de la administracion (por ejemplo, una cuenta inactiva).
+ * Reglas de los datos de contacto de la clinica y su valor por defecto, el del
+ * .env (SOPORTE_EMAIL, SOPORTE_TELEFONO, SOPORTE_HORARIO), todos opcionales.
+ * Lo que se cargue desde el panel tiene prioridad (ver App\Soporte\ContactoSoporte).
  *
- * Se configuran en el .env (SOPORTE_EMAIL, SOPORTE_TELEFONO, SOPORTE_HORARIO)
- * y todos son opcionales. Un valor mal cargado se descarta y se registra en el
- * log: es preferible no mostrar un contacto a mostrar uno roto.
+ * Un valor mal cargado se descarta y se registra en el log: es preferible no
+ * mostrar un contacto a mostrar uno roto.
  */
 final class SoporteConfig {
-    private const EMAIL_MAX = 150;
-    private const TELEFONO_PATRON = '/^\+?[0-9][0-9 ()\-]{5,24}$/';
-    private const HORARIO_MAX = 100;
+    public const EMAIL_MAX = 150;
+    public const TELEFONO_PATRON = '/^\+?[0-9][0-9 ()\-]{5,24}$/';
+    public const HORARIO_MAX = 100;
 
     /**
      * @return array{email?: string, telefono?: string, horario?: string}
      */
     public static function contacto(): array {
+        return self::validar([
+            'email' => Env::get('SOPORTE_EMAIL'),
+            'telefono' => Env::get('SOPORTE_TELEFONO'),
+            'horario' => Env::get('SOPORTE_HORARIO'),
+        ]);
+    }
+
+    /**
+     * Deja solo los datos presentes y con formato valido.
+     *
+     * @param array<string, mixed> $valores
+     * @return array{email?: string, telefono?: string, horario?: string}
+     */
+    public static function validar(array $valores): array {
         $contacto = [];
 
-        $email = self::leer('SOPORTE_EMAIL');
-        if ($email !== null) {
-            if (strlen($email) <= self::EMAIL_MAX && filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
-                $contacto['email'] = $email;
-            } else {
-                self::descartar('SOPORTE_EMAIL');
+        foreach (['email', 'telefono', 'horario'] as $campo) {
+            $valor = $valores[$campo] ?? null;
+            if (!is_string($valor) || trim($valor) === '') {
+                continue;
             }
-        }
+            $valor = trim($valor);
 
-        $telefono = self::leer('SOPORTE_TELEFONO');
-        if ($telefono !== null) {
-            if (preg_match(self::TELEFONO_PATRON, $telefono) === 1) {
-                $contacto['telefono'] = $telefono;
+            if (self::esValido($campo, $valor)) {
+                $contacto[$campo] = $valor;
             } else {
-                self::descartar('SOPORTE_TELEFONO');
-            }
-        }
-
-        $horario = self::leer('SOPORTE_HORARIO');
-        if ($horario !== null) {
-            if (mb_strlen($horario) <= self::HORARIO_MAX && preg_match('/\p{Cc}/u', $horario) === 0) {
-                $contacto['horario'] = $horario;
-            } else {
-                self::descartar('SOPORTE_HORARIO');
+                // Solo el nombre: el valor puede ser cualquier cosa y no hace falta en el log.
+                error_log("El {$campo} de soporte tiene un formato invalido y no se muestra a los usuarios");
             }
         }
 
         return $contacto;
     }
 
-    private static function leer(string $clave): ?string {
-        $valor = Env::get($clave);
-        if ($valor === null) {
-            return null;
-        }
-
-        $valor = trim($valor);
-        return $valor === '' ? null : $valor;
-    }
-
-    private static function descartar(string $clave): void {
-        // Solo el nombre: el valor puede ser cualquier cosa y no hace falta en el log.
-        error_log("{$clave} tiene un formato invalido y no se muestra a los usuarios");
+    public static function esValido(string $campo, string $valor): bool {
+        return match ($campo) {
+            'email' => strlen($valor) <= self::EMAIL_MAX && filter_var($valor, FILTER_VALIDATE_EMAIL) !== false,
+            'telefono' => preg_match(self::TELEFONO_PATRON, $valor) === 1,
+            'horario' => mb_strlen($valor) <= self::HORARIO_MAX && preg_match('/\p{Cc}/u', $valor) === 0,
+            default => false,
+        };
     }
 }

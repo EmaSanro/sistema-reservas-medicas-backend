@@ -12,7 +12,7 @@ use LogicException;
  * entidad de dominio: son contadores tecnicos. Se extiende Repository solo
  * para reutilizar prepareAndExecute() y fetchOneRow().
  */
-final class AccessAttemptRepository extends Repository
+class AccessAttemptRepository extends Repository
 {
     public const ACTION_LOGIN = 'login';
     public const ACTION_REGISTRATION = 'registration';

@@ -3,12 +3,14 @@
 namespace App\Reservas\Repository;
 
 use App\Auth\Model\Roles;
+use App\Profesionales\Exceptions\ProfesionalNotFoundException;
 use App\Reservas\Exceptions\UsuarioConReservaException;
 use App\Reservas\Model\EstadoReserva;
 use App\Reservas\Model\RecordatorioReserva;
 use App\Reservas\Model\Reserva;
 use App\Reservas\Model\ReservaConParticipantes;
 use App\Reservas\Validators\ReservaSearchValidator;
+use App\Shared\Exceptions\ConflictException;
 use App\Shared\Repository;
 use App\Shared\Search\SearchQueryBuilder;
 use PDO;
@@ -242,19 +244,78 @@ class ReservasRepository extends Repository
     }
 
     /**
-     * Bloquea las filas de usuario del paciente y del profesional hasta el
-     * fin de la transaccion, para serializar las escrituras sobre sus agendas.
-     * Siempre en orden de id: dos transacciones que comparten participantes
-     * los bloquean en el mismo orden y no pueden trabarse entre si.
+     * Bloquea las filas de usuario hasta el fin de la transaccion, para
+     * serializar las escrituras sobre sus agendas. Siempre en orden de id: dos
+     * transacciones que comparten usuarios los bloquean en el mismo orden y no
+     * pueden trabarse entre si.
+     *
+     * @param list<int> $ids
+     * @return array<int, bool> id => si la cuenta sigue activa
+     */
+    public function bloquearUsuarios(array $ids): array
+    {
+        $ids = array_unique($ids);
+        sort($ids);
+
+        $activos = [];
+        foreach ($ids as $id) {
+            $fila = $this->fetchOneRow("SELECT activo FROM usuario WHERE id = :id FOR UPDATE", ["id" => $id]);
+            $activos[$id] = (bool) ($fila["activo"] ?? false);
+        }
+
+        return $activos;
+    }
+
+    /**
+     * Bloquea las dos agendas y verifica, ya con el bloqueo tomado, que ninguna
+     * cuenta haya sido dada de baja: sin esto una reserva podria entrar justo
+     * mientras un admin cancela las del usuario.
      */
     private function bloquearAgendas(Reserva $reserva): void
     {
-        $ids = [$reserva->getIdPaciente(), $reserva->getIdProfesional()];
-        sort($ids);
+        $activos = $this->bloquearUsuarios([$reserva->getIdPaciente(), $reserva->getIdProfesional()]);
 
-        foreach ($ids as $id) {
-            $this->fetchOneRow("SELECT id FROM usuario WHERE id = :id FOR UPDATE", ["id" => $id]);
+        if (!$activos[$reserva->getIdProfesional()]) {
+            throw new ProfesionalNotFoundException($reserva->getIdProfesional());
         }
+        if (!$activos[$reserva->getIdPaciente()]) {
+            throw new ConflictException("La cuenta del paciente está dada de baja");
+        }
+    }
+
+    /**
+     * Turnos confirmados que todavia no ocurrieron, del usuario como paciente
+     * o como profesional.
+     *
+     * @return list<ReservaConParticipantes>
+     */
+    public function confirmadasFuturasDe(int $idUsuario): array
+    {
+        return $this->confirmadasFuturas(
+            " AND (r.idpaciente = :paciente OR r.idprofesional = :profesional)",
+            ["paciente" => $idUsuario, "profesional" => $idUsuario]
+        );
+    }
+
+    /** @return list<ReservaConParticipantes> */
+    public function proximas(int $limite): array
+    {
+        return $this->confirmadasFuturas("", [], " LIMIT " . max(1, $limite));
+    }
+
+    /**
+     * @param array<string, int> $params
+     * @return list<ReservaConParticipantes>
+     */
+    private function confirmadasFuturas(string $condicion, array $params, string $limite = ""): array
+    {
+        $filas = $this->fetchRows(
+            self::sqlConParticipantes() . " WHERE r.estado = :estado AND r.fecha_reserva > NOW()"
+                . $condicion . " ORDER BY r.fecha_reserva, r.id" . $limite,
+            ["estado" => EstadoReserva::CONFIRMADA] + $params
+        );
+
+        return array_map(static fn(array $row): ReservaConParticipantes => ReservaConParticipantes::fromDatabase($row), $filas);
     }
 
     private function asegurarTurnoLibre(Reserva $reserva, ?int $excluirId = null): void
@@ -280,6 +341,8 @@ class ReservasRepository extends Repository
     {
         $sql = "
             SELECT r.id,
+                   r.idpaciente,
+                   r.idprofesional,
                    r.fecha_reserva,
                    CONCAT(pac.nombre, ' ', pac.apellido) AS paciente,
                    pac.email,
@@ -306,27 +369,5 @@ class ReservasRepository extends Repository
         $reserva = $this->db->prepare("
             UPDATE reservas SET notificado = 1 WHERE id = :id");
         $reserva->execute(["id" => $id]);
-    }
-
-    public function tieneFuturasReservasProfesional(int $id): Reserva|null
-    {
-        $sql = "SELECT * FROM reservas 
-                WHERE idprofesional = :idprofesional
-                AND estado = :estado
-                AND fecha_reserva > NOW()
-                LIMIT 1";
-        $reservas = $this->findOneByQuery($sql, ["idprofesional" => $id, "estado" => EstadoReserva::CONFIRMADA]);
-        return $reservas;
-    }
-
-    public function tieneFuturasReservasPaciente(int $id): Reserva|null
-    {
-        $sql = "SELECT * FROM reservas
-                WHERE idpaciente = :idpaciente
-                AND estado = :estado
-                AND fecha_reserva > NOW()
-                LIMIT 1";
-        $reservas = $this->findOneByQuery($sql, ["idpaciente" => $id, "estado" => EstadoReserva::CONFIRMADA]);
-        return $reservas;
     }
 }

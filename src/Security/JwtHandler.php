@@ -3,6 +3,7 @@ namespace App\Security;
 
 use App\Auth\Exceptions\InvalidTokenException;
 use AppConfig\Env;
+use Firebase\JWT\ExpiredException;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 
@@ -24,6 +25,32 @@ class JwtHandler {
         ];
 
         return JWT::encode($token, self::getSecretKey(), self::ALGORITMO);
+    }
+
+    /**
+     * Payload "data" de un token firmado por este backend, este vigente o
+     * vencido; null si no hay token o la firma no es valida. No autoriza nada:
+     * solo sirve para saber quien pregunta (ver AuthMiddleware::conoceRutaOculta).
+     */
+    public static function identificarToken(): ?object {
+        $token = self::extraerBearerToken();
+        if ($token === null) {
+            return null;
+        }
+
+        $clave = new Key(self::getSecretKey(), self::ALGORITMO);
+
+        try {
+            $decoded = JWT::decode($token, $clave);
+        } catch (ExpiredException $e) {
+            // La firma se verifica antes que el vencimiento: el payload es legitimo.
+            $decoded = $e->getPayload();
+        } catch (\Throwable) {
+            return null;
+        }
+
+        $data = $decoded->data ?? null;
+        return is_object($data) && isset($data->id) && is_numeric($data->id) ? $data : null;
     }
 
     /**

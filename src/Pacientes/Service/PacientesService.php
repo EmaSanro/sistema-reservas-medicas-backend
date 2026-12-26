@@ -1,28 +1,30 @@
 <?php
 namespace App\Pacientes\Service;
 
+use App\Auditoria\Model\Actor;
+use App\Auditoria\Model\Operacion;
+use App\Auditoria\Service\AuditoriaService;
 use App\Security\UsuarioAutenticado;
 use App\Auth\Exceptions\ForbiddenException;
 use App\Auth\Exceptions\UserAlreadyExistsException;
+use App\Auth\Model\Usuario;
 use App\Auth\Repository\AuthRepository;
 use App\Auth\Service\RateLimiter;
 use App\Pacientes\DTOs\Request\ActualizarPacienteRequest;
 use App\Pacientes\DTOs\Request\CrearPacienteRequest;
 use App\Pacientes\DTOs\Response\RespuestaPaciente;
 use App\Pacientes\Exceptions\PacienteNotFoundException;
-use App\Pacientes\Exceptions\PacienteWithReserveException;
 use App\Pacientes\Mapper\PacienteMapper;
 use App\Pacientes\Repository\PacientesRepository;
-use App\Reservas\Repository\ReservasRepository;
 use App\Shared\Exceptions\DuplicatedEntryException;
 
 class PacientesService {
 
     public function __construct(
         private PacientesRepository $repo,
-        private ReservasRepository $reservasRepo,
         private AuthRepository $authRepo,
-        private RateLimiter $rateLimiter){ }
+        private RateLimiter $rateLimiter,
+        private AuditoriaService $auditoria){ }
 
     public function listar(array $filtros, int $page, int $limit, UsuarioAutenticado $usuario): array {
         $paginated = $this->repo->listar($filtros, $page, $limit, self::alcance($usuario));
@@ -37,6 +39,9 @@ class PacientesService {
         $paciente = $this->repo->obtenerPorId($id, self::alcance($usuario));
         if(!$paciente) {
             throw new PacienteNotFoundException($id);
+        }
+        if($id !== $usuario->id) {
+            $this->auditoria->registrarLectura(Operacion::PACIENTE_CONSULTA, $id, [$id]);
         }
         return PacienteMapper::toResponse($paciente);
     }
@@ -73,6 +78,15 @@ class PacientesService {
             throw $e;
         }
 
+        $id = $pacienteCreado->getId();
+        $this->auditoria->registrar(
+            Operacion::USUARIO_REGISTRO,
+            $id,
+            ["rol" => $pacienteCreado->getRol(), "email" => $pacienteCreado->getEmail()],
+            [$id],
+            actor: new Actor($id, "{$pacienteCreado->getNombre()} {$pacienteCreado->getApellido()}", $pacienteCreado->getRol()),
+        );
+
         return PacienteMapper::toResponse($pacienteCreado);
     }
 
@@ -86,6 +100,7 @@ class PacientesService {
             throw new PacienteNotFoundException($id);
         }
 
+        $antes = self::datosAuditables($pacienteExistente);
         PacienteMapper::fromRequestActualizar($pacienteExistente, $request);
 
         $this->verificarContactoDisponible(
@@ -105,14 +120,24 @@ class PacientesService {
             throw $e;
         }
 
+        $this->auditoria->registrar(
+            Operacion::USUARIO_ACTUALIZACION,
+            $id,
+            ["cambios" => AuditoriaService::diferencias($antes, self::datosAuditables($pacienteActualizado))],
+            [$id],
+        );
+
         return PacienteMapper::toResponse($pacienteActualizado);
     }
 
-    public function darDeBajaPaciente(int $id, string $motivo): void {
-        if($this->reservasRepo->tieneFuturasReservasPaciente($id)) {
-            throw new PacienteWithReserveException("No se puede dar de baja un paciente con futuras reservas!");
-        }
-        $this->repo->darDeBajaPaciente($id, $motivo);
+    /** @return array<string, string> */
+    private static function datosAuditables(Usuario $paciente): array {
+        return [
+            "nombre" => $paciente->getNombre(),
+            "apellido" => $paciente->getApellido(),
+            "email" => $paciente->getEmail(),
+            "telefono" => $paciente->getTelefono(),
+        ];
     }
 
     /**

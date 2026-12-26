@@ -1,6 +1,8 @@
 <?php
 namespace App\Reservas\Service;
 
+use App\Auditoria\Model\Operacion;
+use App\Auditoria\Service\AuditoriaService;
 use App\Helper\GeneradorIcs;
 use App\Reservas\Model\RecordatorioReserva;
 use App\Reservas\Model\Reserva;
@@ -20,6 +22,7 @@ final class RecordatorioService {
         private readonly MailService $mailService,
         private readonly WhatsappService $whatsappService,
         private readonly GeneradorIcs $ics,
+        private readonly AuditoriaService $auditoria,
     ) {}
 
     /**
@@ -41,11 +44,13 @@ final class RecordatorioService {
                 if ($enviado) {
                     $this->reservasRepository->marcarComoNotificado($recordatorio->id);
                     error_log("Recordatorio enviado para reserva {$recordatorio->id}");
+                    $this->auditoria->registrar(Operacion::RECORDATORIO_ENVIO, $recordatorio->id, usuarios: [$recordatorio->idPaciente, $recordatorio->idProfesional]);
                 } else {
                     error_log("Fallo el envio del recordatorio para reserva {$recordatorio->id}");
                 }
             } catch (Throwable $e) {
                 error_log("Error notificando reserva {$recordatorio->id}: {$e->getMessage()}");
+                $this->auditoria->registrar(Operacion::RECORDATORIO_ENVIO, $recordatorio->id, usuarios: [$recordatorio->idPaciente, $recordatorio->idProfesional], exito: false);
             }
         }
     }

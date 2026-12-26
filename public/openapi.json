@@ -93,6 +93,55 @@
                 }
             }
         },
+        "/auth/password": {
+            "patch": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Cambiar la propia contraseña",
+                "description": "Invalida todos los tokens anteriores y devuelve uno nuevo. Es la unica escritura permitida mientras la contraseña es temporal.",
+                "operationId": "e74fe49c059a30926dd7b55d817caef4",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CambiarPasswordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Contraseña cambiada",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LoginResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Faltan campos o tienen un formato invalido"
+                    },
+                    "401": {
+                        "description": "Token invalido o expirado, o cuenta dada de baja"
+                    },
+                    "422": {
+                        "description": "La contraseña actual no es correcta (campo password_actual) o la nueva no cumple la politica (campo password_nueva)"
+                    },
+                    "429": {
+                        "description": "Demasiados intentos"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "/auth/me": {
             "get": {
                 "tags": [
@@ -1146,60 +1195,6 @@
                     }
                 ]
             },
-            "delete": {
-                "tags": [
-                    "Pacientes"
-                ],
-                "summary": "Dar de baja paciente",
-                "operationId": "9fce556fc7db1ffc9475dc21502d74ac",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "Paciente dado de baja correctamente",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Solicitud erronea: ID invalido | No hay motivo | motivo muy largo",
-                        "content": {
-                            "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "message": "ID invalido"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Paciente no encontrado",
-                        "content": {
-                            "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "message": "No existe un paciente con el id especificado"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
             "patch": {
                 "tags": [
                     "Pacientes"
@@ -1449,80 +1444,6 @@
                     }
                 }
             },
-            "delete": {
-                "tags": [
-                    "Profesionales"
-                ],
-                "summary": "Baja de un profesional",
-                "operationId": "666305152d486c29d9cee827246d46da",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "motivo"
-                                ],
-                                "properties": {
-                                    "motivo": {
-                                        "description": "Motivo de la baja del profesional",
-                                        "type": "string",
-                                        "example": "El profesional ha estado inactivo por mas de 6 meses"
-                                    }
-                                },
-                                "type": "object"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "204": {
-                        "description": "Profesional dado de baja",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Solicitud erronea: ID invalido | no hay motivo de baja | motivo muy largo",
-                        "content": {
-                            "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "message": "ID Invalido"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Profesional no encontrado",
-                        "content": {
-                            "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "message": "No se encontro un profesional a eliminar con ese id"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
             "patch": {
                 "tags": [
                     "Profesionales"
@@ -1601,230 +1522,6 @@
                 ]
             }
         },
-        "/profesionales/registrar": {
-            "post": {
-                "tags": [
-                    "Profesionales"
-                ],
-                "summary": "Registrar un profesional",
-                "operationId": "cbb6535cbba601ef6d80bebbf9e8dfdb",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CrearProfesionalRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "201": {
-                        "description": "Profesional registrado correctamente",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/RespuestaProfesional"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Solicitud erronea: Campos invalidos | formato de contraseña incorrecto",
-                        "content": {
-                            "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "message": "La contraseña debe tener un caracter especial!"
-                                }
-                            }
-                        }
-                    },
-                    "409": {
-                        "description": "Conflicto: Usuario existente!",
-                        "content": {
-                            "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "message": "Ya existe un usuario registrado con ese email y/o telefono ingresado/s"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
-        "/reservas": {
-            "get": {
-                "tags": [
-                    "Reservas"
-                ],
-                "summary": "Obtener todas las reservas. Opcionalmente se pueden pasar filtros como query params (idprofesional, idpaciente, estado, fecha)",
-                "operationId": "52c2ce0c552adf641f8704d8b0bbab23",
-                "parameters": [
-                    {
-                        "name": "idprofesional",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "name": "idpaciente",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "name": "estado",
-                        "in": "query",
-                        "description": "Confirmada | Completada | No asistio | Cancelada",
-                        "required": false,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "fecha_reserva",
-                        "in": "query",
-                        "description": "YYYY, YYYY-MM o YYYY-MM-DD",
-                        "required": false,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "page",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    },
-                    {
-                        "name": "limit",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Lista paginada de reservas (opcionalmente filtrada)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "data": {
-                                            "type": "array",
-                                            "items": {
-                                                "$ref": "#/components/schemas/RespuestaReserva"
-                                            }
-                                        },
-                                        "total": {
-                                            "type": "integer",
-                                            "example": 42
-                                        },
-                                        "page": {
-                                            "type": "integer",
-                                            "example": 1
-                                        },
-                                        "limit": {
-                                            "type": "integer",
-                                            "example": 10
-                                        }
-                                    },
-                                    "type": "object"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Filtro no permitido o valor invalido",
-                        "content": {
-                            "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "message": "Filtro no permitido"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            },
-            "post": {
-                "tags": [
-                    "Reservas"
-                ],
-                "summary": "Realizar una reserva",
-                "description": "Cada turno dura 30 minutos. Se rechaza si se superpone con otra reserva confirmada del paciente o del profesional (409) o si cae fuera del horario del consultorio del profesional (422). La fecha no admite segundos.",
-                "operationId": "3966e75c6ab3ba2e8dfa6e51f49956cb",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CrearReservaRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "201": {
-                        "description": "Reserva realizada",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/RespuestaReserva"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "No hay resultado",
-                        "content": {
-                            "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "message": "No se encontro un profesional con ese id"
-                                }
-                            }
-                        }
-                    },
-                    "409": {
-                        "description": "Reserva superpuesta",
-                        "content": {
-                            "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "message": "Este usuario ya tiene una reserva para esa misma fecha"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
-            }
-        },
         "/reservas/mis-reservas": {
             "get": {
                 "tags": [
@@ -1888,6 +1585,65 @@
                                 "schema": {},
                                 "example": {
                                     "message": "No tienes reservas realizadas"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/reservas": {
+            "post": {
+                "tags": [
+                    "Reservas"
+                ],
+                "summary": "Realizar una reserva",
+                "description": "Cada turno dura 30 minutos. Se rechaza si se superpone con otra reserva confirmada del paciente o del profesional (409) o si cae fuera del horario del consultorio del profesional (422). La fecha no admite segundos.",
+                "operationId": "3966e75c6ab3ba2e8dfa6e51f49956cb",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CrearReservaRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Reserva realizada",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaReserva"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No hay resultado",
+                        "content": {
+                            "application/json": {
+                                "schema": {},
+                                "example": {
+                                    "message": "No se encontro un profesional con ese id"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Reserva superpuesta",
+                        "content": {
+                            "application/json": {
+                                "schema": {},
+                                "example": {
+                                    "message": "Este usuario ya tiene una reserva para esa misma fecha"
                                 }
                             }
                         }
@@ -2125,6 +1881,24 @@
     },
     "components": {
         "schemas": {
+            "CambiarPasswordRequest": {
+                "required": [
+                    "password_actual",
+                    "password_nueva"
+                ],
+                "properties": {
+                    "password_actual": {
+                        "type": "string",
+                        "example": "Temporal123abc"
+                    },
+                    "password_nueva": {
+                        "description": "Minimo 8 caracteres, con mayuscula, minuscula y digito",
+                        "type": "string",
+                        "example": "MiClaveNueva1"
+                    }
+                },
+                "type": "object"
+            },
             "LoginRequest": {
                 "required": [
                     "password"
@@ -2235,6 +2009,11 @@
                         "type": "string",
                         "example": null,
                         "nullable": true
+                    },
+                    "debe_cambiar_password": {
+                        "description": "true: la contraseña es temporal y hay que cambiarla antes de usar el resto de la API",
+                        "type": "boolean",
+                        "example": false
                     }
                 },
                 "type": "object"
@@ -2613,43 +2392,6 @@
                         "type": "string",
                         "example": "123456789",
                         "nullable": true
-                    }
-                },
-                "type": "object"
-            },
-            "CrearProfesionalRequest": {
-                "required": [
-                    "nombre",
-                    "apellido",
-                    "profesion",
-                    "email",
-                    "telefono",
-                    "password"
-                ],
-                "properties": {
-                    "nombre": {
-                        "type": "string",
-                        "example": "Roberto"
-                    },
-                    "apellido": {
-                        "type": "string",
-                        "example": "Falcao"
-                    },
-                    "profesion": {
-                        "type": "string",
-                        "example": "Odontologo"
-                    },
-                    "email": {
-                        "type": "string",
-                        "example": "roberFalcao@outlook.com"
-                    },
-                    "telefono": {
-                        "type": "string",
-                        "example": "0984728910"
-                    },
-                    "password": {
-                        "type": "string",
-                        "example": "Rober13#"
                     }
                 },
                 "type": "object"
