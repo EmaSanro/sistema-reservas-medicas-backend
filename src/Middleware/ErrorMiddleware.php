@@ -1,6 +1,7 @@
 <?php
 namespace App\Middleware;
 
+use App\Shared\Exceptions\AlreadyExistsException;
 use App\Shared\Exceptions\AppException;
 use App\Shared\Exceptions\BusinessValidationException;
 use App\Shared\Exceptions\ValidationException;
@@ -25,6 +26,10 @@ class ErrorMiddleware {
             }
 
             if($e instanceof BusinessValidationException && $e->getField() !== null) {
+                $body["errors"] = [$e->getField() => $e->getSafeMessage()];
+            }
+
+            if($e instanceof AlreadyExistsException) {
                 $body["errors"] = [$e->getField() => $e->getSafeMessage()];
             }
 

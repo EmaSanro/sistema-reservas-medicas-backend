@@ -4,7 +4,11 @@ namespace App\Shared\Exceptions;
 class AlreadyExistsException extends AppException {
 
     public function __construct(private string $entidad, private string $campo, private mixed $valor) {
-        parent::__construct(sprintf("%s con %s '%s' ya existe", $entidad, $campo, (string) $valor));
+        parent::__construct(sprintf("el %s ya esta en uso", $campo));
+    }
+
+    public function getField(): string {
+        return $this->campo;
     }
 
     public function getStatusCode(): int {
@@ -13,6 +17,6 @@ class AlreadyExistsException extends AppException {
 
     public function getSafeMessage(): string
     {
-        return sprintf("%s con %s '%s' ya existe", $this->entidad, $this->campo, (string) $this->valor);
+        return sprintf("el %s ya esta en uso",$this->campo);
     }
 }
