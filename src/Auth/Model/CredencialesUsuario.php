@@ -19,6 +19,7 @@ final class CredencialesUsuario
         public readonly string $telefono,
         public readonly string $passwordHash,
         public readonly bool $activo,
+        public readonly ?string $passwordActualizadaEn = null,
     ) {}
 
     public static function fromDatabase(array $data): self
@@ -31,6 +32,7 @@ final class CredencialesUsuario
             $data['telefono'],
             $data['password'],
             (bool) $data['activo'],
+            $data['password_actualizada_en'] ?? null,
         );
     }
 }

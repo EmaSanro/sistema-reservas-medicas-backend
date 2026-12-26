@@ -63,6 +63,39 @@ class AuthController extends BaseController {
         }
     }
 
+    #[OA\Patch(
+        path: "/auth/password",
+        summary: "Cambiar la propia contraseña",
+        description: "Invalida todos los tokens anteriores y devuelve uno nuevo. Es la unica escritura permitida mientras la contraseña es temporal.",
+        tags: ["Auth"],
+        security: [ ["bearerAuth" => []] ]
+    )]
+    #[OA\RequestBody(
+        required: true,
+        content: new OA\JsonContent(ref: "#/components/schemas/CambiarPasswordRequest")
+    )]
+    #[OA\Response(response: 200, description: "Contraseña cambiada", content: new OA\JsonContent(ref: "#/components/schemas/LoginResponse"))]
+    #[OA\Response(response: 400, description: "Faltan campos o tienen un formato invalido")]
+    #[OA\Response(response: 401, description: "Token invalido o expirado, o cuenta dada de baja")]
+    #[OA\Response(response: 422, description: "La contraseña actual no es correcta (campo password_actual) o la nueva no cumple la politica (campo password_nueva)")]
+    #[OA\Response(response: 429, description: "Demasiados intentos")]
+    public function cambiarPassword() {
+        try {
+            $input = $this->jsonBody();
+            AuthValidator::validateInputCambiarPassword($input);
+
+            $response = $this->service->cambiarPassword(
+                $this->usuarioAutenticado(),
+                AuthMapper::toCambiarPasswordRequest($input),
+                $this->clientIp()
+            );
+
+            $this->jsonResponse(200, $response);
+        } catch (\Throwable $e) {
+            ErrorMiddleware::handleException($e);
+        }
+    }
+
     #[OA\Get(
         path: "/auth/me",
         summary: "Datos del usuario autenticado",
@@ -91,7 +124,7 @@ class AuthController extends BaseController {
         try {
             $usuario = $this->usuarioAutenticado();
 
-            $response = $this->service->obtenerUsuarioActual((int) $usuario->id);
+            $response = $this->service->obtenerUsuarioActual($usuario->id, $usuario->debeCambiarPassword);
 
             $this->jsonResponse(200, $response);
         } catch (\Throwable $e) {

@@ -7,6 +7,13 @@ use App\Shared\Validators\Validador;
 
 class AuthValidator {
 
+    public static function validateInputCambiarPassword(array $input) {
+        Validador::validar($input, [
+            "password_actual" => Reglas::password(),
+            "password_nueva" => Reglas::password(),
+        ], ["password_actual", "password_nueva"]);
+    }
+
     public static function validateInputLogin(array $input) {
         $errors = [];
         if(!isset($input['telefono']) && !isset($input['email'])) {

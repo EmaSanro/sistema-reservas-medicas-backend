@@ -1,6 +1,7 @@
 <?php
 namespace App\Auth\Mapper;
 
+use App\Auth\DTOs\Request\CambiarPasswordRequest;
 use App\Auth\DTOs\Request\LoginRequest;
 use App\Auth\DTOs\Response\LoginResponse;
 use App\Auth\DTOs\Response\UsuarioActualResponse;
@@ -16,13 +17,18 @@ class AuthMapper {
         );
     }
 
+    public static function toCambiarPasswordRequest(array $input): CambiarPasswordRequest {
+        // Sin trim: los espacios son parte de la contraseña.
+        return new CambiarPasswordRequest($input["password_actual"], $input["password_nueva"]);
+    }
+
     public static function toLoginResponse(string $token): LoginResponse {
         return new LoginResponse(
             $token
         );
     }
 
-    public static function toUsuarioActualResponse(Usuario $usuario): UsuarioActualResponse {
+    public static function toUsuarioActualResponse(Usuario $usuario, bool $debeCambiarPassword = false): UsuarioActualResponse {
         return new UsuarioActualResponse(
             $usuario->getId(),
             $usuario->getNombre(),
@@ -31,7 +37,8 @@ class AuthMapper {
             $usuario->getEmail(),
             $usuario->getTelefono(),
             $usuario->isActivo(),
-            $usuario instanceof Profesional ? $usuario->getProfesion() : null
+            $usuario instanceof Profesional ? $usuario->getProfesion() : null,
+            $debeCambiarPassword
         );
     }
 }
