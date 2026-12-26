@@ -1,9 +1,9 @@
 <?php
 namespace App\Pacientes\Service;
 
+use App\Security\UsuarioAutenticado;
 use App\Auth\Exceptions\ForbiddenException;
 use App\Auth\Exceptions\UserAlreadyExistsException;
-use App\Auth\Model\Roles;
 use App\Auth\Repository\AuthRepository;
 use App\Auth\Service\RateLimiter;
 use App\Pacientes\DTOs\Request\ActualizarPacienteRequest;
@@ -64,8 +64,8 @@ class PacientesService {
         return PacienteMapper::toResponse($pacienteCreado);
     }
 
-    public function actualizarPaciente(int $id, ActualizarPacienteRequest $request, mixed $usuario): RespuestaPaciente {
-        if($id != $usuario->id && $usuario->rol != Roles::ADMIN) {
+    public function actualizarPaciente(int $id, ActualizarPacienteRequest $request, UsuarioAutenticado $usuario): RespuestaPaciente {
+        if($id !== $usuario->id && !$usuario->esAdmin()) {
             throw new ForbiddenException("No tienes permiso para actualizar datos de otra persona!");
         }
 

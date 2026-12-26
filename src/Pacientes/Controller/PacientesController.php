@@ -44,7 +44,7 @@ class PacientesController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "Filtro no permitido o valor invalido",
-        content: new OA\JsonContent(example:["ERROR" => "Filtro no permitido"])
+        content: new OA\JsonContent(example:["message" => "Filtro no permitido"])
     )]
     public function listar() {
         try {
@@ -79,12 +79,12 @@ class PacientesController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "ID invalido",
-        content: new OA\JsonContent(example:["ERROR" => "el ID ingresado no es valido"])
+        content: new OA\JsonContent(example:["message" => "el ID ingresado no es valido"])
     )]
     #[OA\Response(
         response: 404,
         description: "Paciente no encontrado",
-        content: new OA\JsonContent(example:["ERROR" => "No hay un paciente con ese id"])
+        content: new OA\JsonContent(example:["message" => "No hay un paciente con ese id"])
     )]
     public function obtenerPorId(string $id) {
         try {
@@ -115,12 +115,12 @@ class PacientesController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "JSON invalido o criterios de password no cumplidos",
-        content: new OA\JsonContent(example:["ERROR" => "La contraseña debe tener minimo 8 caracteres"])
+        content: new OA\JsonContent(example:["message" => "La contraseña debe tener minimo 8 caracteres"])
     )]
     #[OA\Response(
         response: 409,
         description: "Usuario ya registrado",
-        content: new OA\JsonContent(example:["ERROR" => "Ya se registro un usuario con ese email y/o telefono"])
+        content: new OA\JsonContent(example:["message" => "Ya se registro un usuario con ese email y/o telefono"])
     )]
     #[OA\Response(
         response: 429,
@@ -129,7 +129,7 @@ class PacientesController extends BaseController {
     )]
     public function registrarPaciente() {
         try {
-            $input = json_decode(file_get_contents('php://input'), true) ?? [];
+            $input = $this->jsonBody();
 
             PacienteValidator::validarRequestCrear($input);
 
@@ -168,19 +168,19 @@ class PacientesController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "id o campo/s invalido/s",
-        content: new OA\JsonContent(example:["ERROR" => "JSON invalido"])
+        content: new OA\JsonContent(example:["message" => "JSON invalido"])
     )]
     #[OA\Response(
         response: 409,
         description: "Usuario existente",
-        content: new OA\JsonContent(example:["ERROR" => "Ya existe un usuario registrado con ese email y/o telefono"])
+        content: new OA\JsonContent(example:["message" => "Ya existe un usuario registrado con ese email y/o telefono"])
     )]
     public function actualizarPaciente(string $id) {
         try {
             $usuario = $this->usuarioAutenticado();
             PacienteValidator::validarID($id);
 
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
+            $input = $this->jsonBody();
             PacienteValidator::validarRequestActualizar($input);
 
             $pacienteActualizado = $this->service->actualizarPaciente((int) $id, PacienteMapper::toRequestActualizar($input), $usuario);
@@ -211,22 +211,22 @@ class PacientesController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "Solicitud erronea: ID invalido | No hay motivo | motivo muy largo",
-        content: new OA\JsonContent(example:["ERROR" => "ID invalido"])
+        content: new OA\JsonContent(example:["message" => "ID invalido"])
     )]
     #[OA\Response(
         response: 404,
         description: "Paciente no encontrado",
-        content: new OA\JsonContent(example:["ERROR" => "No existe un paciente con el id especificado"])
+        content: new OA\JsonContent(example:["message" => "No existe un paciente con el id especificado"])
     )]
     public function eliminarPaciente(string $id) {
         try {
             PacienteValidator::validarID($id);
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
+            $input = $this->jsonBody();
             PacienteValidator::validarInputBajaPaciente($input);
             
-            $this->service->darDeBajaPaciente((int) $id, $input["motivo"]);
+            $this->service->darDeBajaPaciente((int) $id, trim($input["motivo"]));
 
-            return $this->jsonResponse(204, "");
+            return $this->noContent();
         } catch (\Throwable $e) {
             ErrorMiddleware::handleException($e);
         }
