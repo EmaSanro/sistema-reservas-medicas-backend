@@ -63,7 +63,8 @@ class ConsultorioMapper {
             $consultorio->getId(),
             $consultorio->getDireccion(),
             $consultorio->getCiudad(),
-            "{$consultorio->getHorarioApertura()} - {$consultorio->getHorarioCierre()}",
+            $consultorio->getHorarioApertura(),
+            $consultorio->getHorarioCierre(),
             $consultorio->getIdProfesional()
         );
     }
