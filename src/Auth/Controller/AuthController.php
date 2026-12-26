@@ -10,6 +10,12 @@ use OpenApi\Attributes as OA;
 
 class AuthController extends BaseController {
 
+    private const EJEMPLO_CUENTA_INACTIVA = [
+        "message" => "Tu cuenta está inactiva. Para reactivarla, comunicate con la administración de la clínica.",
+        "code" => "USUARIO_INACTIVO",
+        "contacto" => ["email" => "soporte@clinica.com", "telefono" => "+54 291 450-0000", "horario" => "Lunes a viernes de 8 a 18"],
+    ];
+
     public function __construct(private AuthService $service) { }
 
     #[OA\Post(
@@ -33,13 +39,11 @@ class AuthController extends BaseController {
     )]
     #[OA\Response(
         response: 401,
-        description: "Datos incorrectos",
-        content: new OA\JsonContent(example:["message" => "Credenciales incorrectas"])
-    )]
-    #[OA\Response(
-        response: 403,
-        description: "La cuenta se encuentra dada de baja",
-        content: new OA\JsonContent(example:["message" => "Este usuario se encuentra dado de baja"])
+        description: "Credenciales incorrectas, o credenciales correctas de una cuenta dada de baja. El segundo caso trae code USUARIO_INACTIVO y, si estan configurados, los datos de contacto de la clinica para reactivarla. Con credenciales incorrectas nunca se informa el estado de la cuenta.",
+        content: new OA\JsonContent(ref: "#/components/schemas/ErrorAutenticacion", examples: [
+            new OA\Examples(example: "credenciales", summary: "Credenciales incorrectas", value: ["message" => "Las credenciales proporcionadas son incorrectas. Por favor, verifica tu email/telefono y contraseña."]),
+            new OA\Examples(example: "inactiva", summary: "Cuenta dada de baja", value: self::EJEMPLO_CUENTA_INACTIVA),
+        ])
     )]
     #[OA\Response(
         response: 429,
@@ -72,13 +76,11 @@ class AuthController extends BaseController {
     )]
     #[OA\Response(
         response: 401,
-        description: "Token no proporcionado, invalido o expirado",
-        content: new OA\JsonContent(example:["message" => "Token invalido o expirado"])
-    )]
-    #[OA\Response(
-        response: 403,
-        description: "La cuenta se encuentra dada de baja",
-        content: new OA\JsonContent(example:["message" => "Este usuario se encuentra dado de baja"])
+        description: "Token no proporcionado, invalido o expirado, o cuenta dada de baja (code USUARIO_INACTIVO, con los datos de contacto de la clinica)",
+        content: new OA\JsonContent(ref: "#/components/schemas/ErrorAutenticacion", examples: [
+            new OA\Examples(example: "token", summary: "Token invalido o expirado", value: ["message" => "Token invalido o expirado"]),
+            new OA\Examples(example: "inactiva", summary: "Cuenta dada de baja", value: self::EJEMPLO_CUENTA_INACTIVA),
+        ])
     )]
     #[OA\Response(
         response: 404,

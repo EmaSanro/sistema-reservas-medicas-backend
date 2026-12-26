@@ -13,7 +13,7 @@ use OpenApi\Attributes as OA;
     type: "http",
     scheme: "bearer",
     bearerFormat: "JWT",
-    description: "Ingresa tu token JWT aquí para autenticarte"
+    description: "Ingresa tu token JWT aquí para autenticarte. Cualquier ruta protegida responde 401 si el token falta, es inválido o venció, y también si la cuenta fue dada de baja: en ese caso el cuerpo trae code USUARIO_INACTIVO y el contacto de la clínica (ver el schema ErrorAutenticacion)."
 )]
 abstract class BaseController {
 

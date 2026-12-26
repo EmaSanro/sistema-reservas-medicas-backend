@@ -12,7 +12,7 @@ class AuthMiddleware {
     /**
      * @param list<string> $rolesPermitidos vacio = cualquier rol autenticado
      * @throws InvalidTokenException 401 si el token no sirve o el usuario ya no existe
-     * @throws UsuarioInactivoException 403 si la cuenta fue dada de baja
+     * @throws UsuarioInactivoException 401 con codigo USUARIO_INACTIVO si la cuenta fue dada de baja
      * @throws ForbiddenException 403 si el rol no alcanza
      */
     public static function handle(array $rolesPermitidos = []): UsuarioAutenticado {

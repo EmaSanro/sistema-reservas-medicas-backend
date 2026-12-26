@@ -33,6 +33,14 @@ class ErrorMiddleware {
                 $body["errors"] = [$e->getField() => $e->getSafeMessage()];
             }
 
+            if ($e->getErrorCode() !== null) {
+                $body["code"] = $e->getErrorCode();
+            }
+
+            // "+=" conserva las claves ya presentes: un extra no puede pisar
+            // el mensaje, el codigo ni los errores por campo.
+            $body += $e->getExtra();
+
             self::jsonResponse($e->getStatusCode(), $body, $e->getHeaders());
             return;
         }
