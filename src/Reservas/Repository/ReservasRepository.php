@@ -30,6 +30,9 @@ class ReservasRepository extends Repository
         JOIN profesional p ON p.idprofesional = r.idprofesional
     ";
 
+    /** Las mas recientes primero; el id desempata para que la paginacion sea estable. */
+    private const ORDEN = " ORDER BY r.fecha_reserva DESC, r.id DESC";
+
     protected function getTableName(): string
     {
         return "reservas";
@@ -51,7 +54,7 @@ class ReservasRepository extends Repository
     public function obtenerReservasPorUsuarioId(int $id, string $rol, int $page = 1, int $limit = 10): array
     {
         $columna = ($rol == Roles::PACIENTE) ? "r.idpaciente" : "r.idprofesional";
-        $sql = self::sqlConParticipantes() . " WHERE $columna = :id";
+        $sql = self::sqlConParticipantes() . " WHERE $columna = :id" . self::ORDEN;
 
         return $this->findPaginatedByQueryAs(
             $sql,
@@ -73,6 +76,7 @@ class ReservasRepository extends Repository
         if(!empty($built['where'])) {
             $sql .= " WHERE " . implode(" AND ", $built['where']);
         }
+        $sql .= self::ORDEN;
 
         return $this->findPaginatedByQueryAs(
             $sql,
