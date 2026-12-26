@@ -26,6 +26,12 @@ class AuthService {
         // despues el estado de la cuenta. Al reves, cualquiera podria
         // averiguar que emails existen probando direcciones.
         if (!$credenciales || !password_verify($loginRequest->getPassword(), $credenciales->passwordHash)) {
+            if (!$credenciales) {
+                // Sin usuario no hay hash que verificar y la respuesta saldria
+                // mucho mas rapido: medir ese tiempo revelaria que cuentas
+                // existen. Se hace el mismo trabajo de bcrypt y se descarta.
+                password_hash($loginRequest->getPassword(), PASSWORD_BCRYPT);
+            }
             $this->rateLimiter->recordLoginFailure($identificador, $ip);
             throw new WrongCredentialsException();
         }

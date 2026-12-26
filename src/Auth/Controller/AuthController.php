@@ -34,7 +34,7 @@ class AuthController extends BaseController {
     #[OA\Response(
         response: 401,
         description: "Datos incorrectos",
-        content: new OA\JsonContent(example:["ERROR" => "Credenciales incorrectas"])
+        content: new OA\JsonContent(example:["message" => "Credenciales incorrectas"])
     )]
     #[OA\Response(
         response: 403,
@@ -48,7 +48,7 @@ class AuthController extends BaseController {
     )]
     public function login() {
         try {
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
+            $input = $this->jsonBody();
             AuthValidator::validateInputLogin($input);
 
             $response = $this->service->login(AuthMapper::toLoginRequest($input), $this->clientIp());

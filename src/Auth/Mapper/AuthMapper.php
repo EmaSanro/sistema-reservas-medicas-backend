@@ -8,8 +8,8 @@ class AuthMapper {
     public static function toLoginRequest(array $input): LoginRequest {
         return new LoginRequest(
             $input["password"],
-            $input["telefono"] ?? null,
-            $input["email"] ?? null
+            isset($input["telefono"]) ? trim((string) $input["telefono"]) : null,
+            isset($input["email"]) ? trim($input["email"]) : null
         );
     }
 

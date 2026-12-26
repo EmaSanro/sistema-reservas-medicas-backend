@@ -3,12 +3,14 @@
 namespace App\Auth\Model;
 
 use App\Shared\Entity;
+use App\Shared\Exceptions\BusinessValidationException;
 
 class Usuario extends Entity
 {
     private const PATRON_UPPER_CASE_PASSWORD = '/[A-Z]/';
     private const PATRON_LOWER_CASE_PASSWORD = '/[a-z]/';
     private const PATRON_DIGITO_PASSWORD = '/[0-9]/';
+    private const PASSWORD_MAX_BYTES = 72;
     protected string $nombre;
     protected string $apellido;
     protected string $rol;
@@ -56,11 +58,13 @@ class Usuario extends Entity
 
     public function setEmail(string $email): void
     {
+        $this->maxLength($email, 150, 'email');
         $this->email = $email;
     }
 
     public function setTelefono(string $telefono): void
     {
+        $this->maxLength($telefono, 45, 'telefono');
         $this->telefono = $telefono;
     }
 
@@ -82,6 +86,11 @@ class Usuario extends Entity
     public function setPassword(string $password): void
     {
         $this->minLength($password, 8, 'password');
+        // bcrypt descarta lo que pase de 72 bytes: aceptar mas largo haria
+        // que dos passwords distintas funcionen como la misma.
+        if (strlen($password) > self::PASSWORD_MAX_BYTES) {
+            throw new BusinessValidationException('La contraseña no puede superar los ' . self::PASSWORD_MAX_BYTES . ' caracteres', 'password');
+        }
         $this->matchPattern($password, self::PATRON_LOWER_CASE_PASSWORD, 'password', 'La contraseña debe tener al menos una minuscula');
         $this->matchPattern($password, self::PATRON_UPPER_CASE_PASSWORD, 'password', 'La contraseña debe tener al menos una mayuscula');
         $this->matchPattern($password, self::PATRON_DIGITO_PASSWORD, 'password', 'La contraseña debe tener al menos un digito');
