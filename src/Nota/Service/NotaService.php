@@ -1,6 +1,8 @@
 <?php
 namespace App\Nota\Service;
 
+use App\Auditoria\Model\Operacion;
+use App\Auditoria\Service\AuditoriaService;
 use App\Security\UsuarioAutenticado;
 use App\Auth\Exceptions\ForbiddenException;
 use App\Nota\DTOs\Request\ActualizarNotaRequest;
@@ -26,10 +28,12 @@ class NotaService {
         private NotaRepository $repo,
         private ReservasRepository $reservaRepo,
         private ArchivoNotaService $archivoService,
+        private AuditoriaService $auditoria,
     ) {}
 
     public function obtenerNotaPorId(int $id, UsuarioAutenticado $usuario): RespuestaNota {
-        $nota = $this->validarPermisoNota($id, $usuario);
+        [$nota, $reserva] = $this->validarPermisoNota($id, $usuario);
+        $this->auditoria->registrarLectura(Operacion::NOTA_CONSULTA, $id, [$reserva->getIdPaciente(), $usuario->id]);
         $adjuntos = $this->archivoService->obtenerPorNotaId($id);
         return NotaMapper::toResponse($nota, $adjuntos);
     }
@@ -47,8 +51,14 @@ class NotaService {
         }
 
         $notaCreada = $this->repo->guardarNota($nota);
+        $this->auditoria->registrar(
+            Operacion::NOTA_CREACION,
+            $notaCreada->getId(),
+            ["id_reserva" => $reserva->getId()],
+            [$reserva->getIdPaciente(), $usuario->id],
+        );
 
-        [$adjuntosGuardados, $adjuntosFallidos] = $this->procesarSubidas($notaCreada->getId(), $archivos);
+        [$adjuntosGuardados, $adjuntosFallidos] = $this->procesarSubidas($notaCreada->getId(), $archivos, $reserva);
 
         return new ResultadoMutacionNota(
             NotaMapper::toResponse($notaCreada, $adjuntosGuardados),
@@ -57,13 +67,23 @@ class NotaService {
     }
 
     public function actualizarNota(int $id, ActualizarNotaRequest $request, UsuarioAutenticado $usuario, array $archivos): ResultadoMutacionNota {
-        $nota = $this->validarPermisoNota($id, $usuario);
+        [$nota, $reserva] = $this->validarPermisoNota($id, $usuario);
 
         NotaMapper::aplicarActualizacion($nota, $request);
 
         $notaActualizada = $this->repo->actualizarNota($id, $nota);
+        // Solo que campos cambiaron: el contenido clinico no va a la auditoria.
+        $this->auditoria->registrar(
+            Operacion::NOTA_ACTUALIZACION,
+            $id,
+            ["campos" => array_keys(array_filter([
+                "motivo_visita" => $request->getMotivoVisita() !== null,
+                "texto_nota" => $request->getTextoNota() !== null,
+            ]))],
+            [$reserva->getIdPaciente(), $usuario->id],
+        );
 
-        [, $adjuntosFallidos] = $this->procesarSubidas($id, $archivos);
+        [, $adjuntosFallidos] = $this->procesarSubidas($id, $archivos, $reserva);
 
         $adjuntosDeLaNota = $this->archivoService->obtenerPorNotaId($id);
 
@@ -78,7 +98,7 @@ class NotaService {
      *
      * @return array{0: list<\App\Nota\DTOs\Response\RespuestaArchivoNota>, 1: list<AdjuntoFallidoInfo>}
      */
-    private function procesarSubidas(int $notaId, array $archivos): array {
+    private function procesarSubidas(int $notaId, array $archivos, Reserva $reserva): array {
         $guardados = [];
         $fallidos = [];
 
@@ -96,7 +116,15 @@ class NotaService {
             }
 
             try {
-                $guardados[] = $this->archivoService->guardarArchivo($notaId, $archivo);
+                $adjunto = $this->archivoService->guardarArchivo($notaId, $archivo);
+                $guardados[] = $adjunto;
+                // Sin el nombre del archivo: puede decir de que es el estudio.
+                $this->auditoria->registrar(
+                    Operacion::ADJUNTO_CARGA,
+                    $adjunto->id,
+                    ["id_nota" => $notaId, "tipo" => $adjunto->tipo_archivo, "peso" => $adjunto->peso],
+                    [$reserva->getIdPaciente(), $reserva->getIdProfesional()],
+                );
             } catch (AppException $e) {
                 $fallidos[] = new AdjuntoFallidoInfo($nombre, $e->getSafeMessage());
             } catch (Throwable $e) {
@@ -122,7 +150,8 @@ class NotaService {
         };
     }
 
-    private function validarPermisoNota(int $notaId, UsuarioAutenticado $usuario): Nota {
+    /** @return array{0: Nota, 1: Reserva} */
+    private function validarPermisoNota(int $notaId, UsuarioAutenticado $usuario): array {
         /** @var Nota|null $nota */
         $nota = $this->repo->findById($notaId);
         if (!$nota) {
@@ -139,6 +168,6 @@ class NotaService {
             throw new ForbiddenException("No tienes permisos sobre esta nota");
         }
 
-        return $nota;
+        return [$nota, $reserva];
     }
 }

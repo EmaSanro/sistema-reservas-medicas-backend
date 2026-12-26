@@ -1,5 +1,7 @@
 <?php
 
+use App\Auditoria\Repository\AuditoriaRepository;
+use App\Auditoria\Service\AuditoriaService;
 use App\Auth\Model\Roles;
 use App\Nota\Controller\NotaController;
 use App\Nota\Repository\ArchivoNotaRepository;
@@ -11,8 +13,9 @@ use App\Reservas\Repository\ReservasRepository;
 $notaRepository = new NotaRepository();
 $reservasRepository = new ReservasRepository();
 $archivoNotaRepository = new ArchivoNotaRepository();
-$archivoService = new ArchivoNotaService($archivoNotaRepository, $reservasRepository, $notaRepository);
-$notaService = new NotaService($notaRepository, $reservasRepository, $archivoService);
+$auditoriaService = new AuditoriaService(new AuditoriaRepository());
+$archivoService = new ArchivoNotaService($archivoNotaRepository, $reservasRepository, $notaRepository, $auditoriaService);
+$notaService = new NotaService($notaRepository, $reservasRepository, $archivoService, $auditoriaService);
 $notaController = new NotaController($notaService, $archivoService);
 
 $router->get("/api/notas/:id", [$notaController, "obtenerNotaPorId"], [Roles::PROFESIONAL]);

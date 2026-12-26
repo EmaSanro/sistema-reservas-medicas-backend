@@ -1,5 +1,7 @@
 <?php
 
+use App\Auditoria\Repository\AuditoriaRepository;
+use App\Auditoria\Service\AuditoriaService;
 use App\Auth\Model\Roles;
 use App\Consultorio\Repository\ConsultorioRepository;
 use App\Profesionales\Repository\ProfesionalesRepository;
@@ -9,7 +11,12 @@ use App\Reservas\Service\ReservasService;
 
 $reservasRepository = new ReservasRepository();
 $profesionalesRepository = new ProfesionalesRepository();
-$reservasService = new ReservasService($reservasRepository, $profesionalesRepository, new ConsultorioRepository());
+$reservasService = new ReservasService(
+    $reservasRepository,
+    $profesionalesRepository,
+    new ConsultorioRepository(),
+    new AuditoriaService(new AuditoriaRepository()),
+);
 $reservasController = new ReservasController($reservasService);
 
 $router->get("/api/reservas", [$reservasController, "listar"], [Roles::ADMIN]);

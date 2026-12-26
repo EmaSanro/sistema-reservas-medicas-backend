@@ -1,6 +1,8 @@
 <?php
 namespace App\Nota\Service;
 
+use App\Auditoria\Model\Operacion;
+use App\Auditoria\Service\AuditoriaService;
 use App\Auth\Exceptions\ForbiddenException;
 use App\Nota\DTOs\Response\RespuestaArchivoNota;
 use App\Nota\Exceptions\ArchivoNotFoundException;
@@ -26,7 +28,8 @@ class ArchivoNotaService {
     public function __construct(
         private ArchivoNotaRepository $repo,
         private ReservasRepository $reservaRepo,
-        private NotaRepository $notaRepo
+        private NotaRepository $notaRepo,
+        private AuditoriaService $auditoria,
     ) {}
 
     public function guardarArchivo(int $idNota, array $archivo): RespuestaArchivoNota {
@@ -71,7 +74,15 @@ class ArchivoNotaService {
     }
 
     public function obtenerArchivoNota(int $idNota, int $idArchivo, UsuarioAutenticado $usuario): ArchivoNota {
-        return $this->obtenerArchivoPropio($idNota, $idArchivo, $usuario, "No tienes permisos para descargar archivos que no son tuyos!");
+        [$archivo, $reserva] = $this->obtenerArchivoPropio($idNota, $idArchivo, $usuario, "No tienes permisos para descargar archivos que no son tuyos!");
+        $this->auditoria->registrarLectura(
+            Operacion::ADJUNTO_DESCARGA,
+            $idArchivo,
+            [$reserva->getIdPaciente(), $usuario->id],
+            ["id_nota" => $idNota],
+        );
+
+        return $archivo;
     }
 
     /**
@@ -94,11 +105,17 @@ class ArchivoNotaService {
     }
 
     public function eliminarArchivoNota(int $idArchivo, int $idNota, UsuarioAutenticado $usuario): void {
-        $archivo = $this->obtenerArchivoPropio($idNota, $idArchivo, $usuario, "No puedes eliminar archivos ajenos!");
+        [$archivo, $reserva] = $this->obtenerArchivoPropio($idNota, $idArchivo, $usuario, "No puedes eliminar archivos ajenos!");
 
         // Primero la fila: si el DELETE falla, el archivo sigue en disco y
         // nada queda apuntando a un adjunto que ya no existe.
         $this->repo->eliminarArchivo($idArchivo);
+        $this->auditoria->registrar(
+            Operacion::ADJUNTO_ELIMINACION,
+            $idArchivo,
+            ["id_nota" => $idNota],
+            [$reserva->getIdPaciente(), $usuario->id],
+        );
 
         try {
             @unlink($this->rutaFisica($archivo));
@@ -110,8 +127,10 @@ class ArchivoNotaService {
     /**
      * Resuelve el adjunto solo si pertenece a la nota indicada y esa nota es
      * de una reserva del profesional que hace el request.
+     *
+     * @return array{0: ArchivoNota, 1: Reserva}
      */
-    private function obtenerArchivoPropio(int $idNota, int $idArchivo, UsuarioAutenticado $usuario, string $mensajeSinPermiso): ArchivoNota {
+    private function obtenerArchivoPropio(int $idNota, int $idArchivo, UsuarioAutenticado $usuario, string $mensajeSinPermiso): array {
         /** @var Nota|null $nota */
         $nota = $this->notaRepo->findById($idNota);
         if(!$nota) {
@@ -130,7 +149,7 @@ class ArchivoNotaService {
             throw new ArchivoNotFoundException($idArchivo);
         }
 
-        return $archivo;
+        return [$archivo, $reserva];
     }
 
     /**

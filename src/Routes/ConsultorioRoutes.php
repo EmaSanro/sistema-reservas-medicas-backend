@@ -1,5 +1,7 @@
 <?php
 
+use App\Auditoria\Repository\AuditoriaRepository;
+use App\Auditoria\Service\AuditoriaService;
 use App\Auth\Model\Roles;
 use App\Consultorio\Controller\ConsultorioController;
 use App\Consultorio\Repository\ConsultorioRepository;
@@ -7,7 +9,7 @@ use App\Consultorio\Service\ConsultorioService;
 use App\Profesionales\Repository\ProfesionalesRepository;
 
 $consultorioRepository = new ConsultorioRepository();
-$consultorioService = new ConsultorioService($consultorioRepository, new ProfesionalesRepository());
+$consultorioService = new ConsultorioService($consultorioRepository, new ProfesionalesRepository(), new AuditoriaService(new AuditoriaRepository()));
 $consultorioController = new ConsultorioController($consultorioService);
 
 $router->get("/api/consultorios", [$consultorioController, "listar"]);
