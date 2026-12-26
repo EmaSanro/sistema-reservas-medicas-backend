@@ -1,7 +1,6 @@
 <?php
 namespace AppConfig;
 
-use Dotenv\Dotenv;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
@@ -9,13 +8,12 @@ class MailerConfig {
 
     public static function getMailer() {
         $mail = new PHPMailer(true);
-        
-        $dotenv = Dotenv::createImmutable(__DIR__ . '/../'); 
-        $dotenv->load();
-        
-        $SMTP_HOST = $_ENV["SMTP_HOST"];
-        $SMTP_USER = $_ENV["SMTP_USER"];
-        $SMTP_PASS = $_ENV["SMTP_PASS"];
+
+        Env::load();
+
+        $SMTP_HOST = Env::require("SMTP_HOST");
+        $SMTP_USER = Env::require("SMTP_USER");
+        $SMTP_PASS = Env::require("SMTP_PASS");
         try {
             $mail->isSMTP();
             $mail->Host = $SMTP_HOST;
@@ -24,7 +22,7 @@ class MailerConfig {
             $mail->Password = $SMTP_PASS;
             $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
             $mail->Port = 465;
-            $mail->setFrom("emanuel.sanroman03@gmail.com","Emanuel San Roman");
+            $mail->setFrom(Env::get("MAIL_FROM", $SMTP_USER), Env::get("MAIL_FROM_NAME", "Sistema de Reservas"));
             return $mail;
         } catch (\Exception $e) {
             throw new \Exception("Mailer Error: $mail->ErrorInfo");
