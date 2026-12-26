@@ -35,6 +35,18 @@ class AuthRepository extends Repository {
     }
 
     /**
+     * Lo minimo que necesita el AuthMiddleware en cada request autenticado:
+     * que el usuario exista, si sigue activo y su rol actual.
+     *
+     * @return array{rol: string, activo: bool}|null
+     */
+    public function obtenerEstadoSesion(int $id): ?array {
+        $row = $this->fetchOneRow("SELECT rol, activo FROM usuario WHERE id = :id", ["id" => $id]);
+
+        return $row === null ? null : ["rol" => $row["rol"], "activo" => (bool) $row["activo"]];
+    }
+
+    /**
      * $excluirId permite ignorar al propio usuario al actualizar sus datos,
      * para que reenviar su mismo email no cuente como duplicado.
      */

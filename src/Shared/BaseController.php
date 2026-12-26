@@ -1,7 +1,9 @@
 <?php
 namespace App\Shared;
 
+use App\Middleware\AuthMiddleware;
 use App\Security\RequestContext;
+use App\Security\UsuarioAutenticado;
 use App\Shared\Exceptions\InvalidRequestBodyException;
 use OpenApi\Attributes as OA;
 #[OA\Info(version: "1.0.0", title: "API Reservas medicas", description: "API para gestionar las reservas medicas")]
@@ -29,8 +31,16 @@ abstract class BaseController {
     /**
      * Usuario autenticado por el Router. Solo disponible en rutas registradas con roles.
      */
-    protected function usuarioAutenticado(): mixed {
+    protected function usuarioAutenticado(): UsuarioAutenticado {
         return RequestContext::usuario();
+    }
+
+    /**
+     * Para rutas publicas que muestran mas datos a quien se identifica:
+     * el usuario si mando un token valido, null si es anonimo.
+     */
+    protected function usuarioOpcional(): ?UsuarioAutenticado {
+        return RequestContext::tieneUsuario() ? RequestContext::usuario() : AuthMiddleware::opcional();
     }
 
     protected function jsonResponse(int $code, mixed $response) {
