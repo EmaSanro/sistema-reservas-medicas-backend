@@ -16,6 +16,7 @@ class PacientesController extends BaseController {
     #[OA\Get(
         path: "/pacientes",
         summary: "Lista de pacientes. Opcionalmente se pueden pasar filtros como query params (nombre, apellido, email, telefono)",
+        description: "El admin ve todos los pacientes. Un profesional solo ve a los pacientes con los que tiene o tuvo una reserva (Confirmada, Completada o No asistio); las canceladas no cuentan.",
         tags: ["Pacientes"],
         security: [ ["bearerAuth" => []] ]
     )]
@@ -51,7 +52,7 @@ class PacientesController extends BaseController {
             $filtros = PacienteSearchValidator::validar($this->extractFilterParams());
             ['page' => $page, 'limit' => $limit] = $this->extractPagination();
 
-            $paginated = $this->service->listar($filtros, $page, $limit);
+            $paginated = $this->service->listar($filtros, $page, $limit, $this->usuarioAutenticado());
 
             return $this->paginatedResponse(200, $paginated['data'], $paginated['total'], $page, $limit);
         } catch (\Throwable $e) {
@@ -62,6 +63,7 @@ class PacientesController extends BaseController {
     #[OA\Get(
         path: "/pacientes/{id}",
         summary: "Paciente por ID",
+        description: "Un profesional solo puede consultar a pacientes con los que tiene o tuvo una reserva no cancelada. Para cualquier otro id responde 404, igual que si no existiera.",
         tags: ["Pacientes"],
         security: [ ["bearerAuth" => []] ]
     )]
@@ -90,7 +92,7 @@ class PacientesController extends BaseController {
         try {
             PacienteValidator::validarID($id);
 
-            $paciente = $this->service->obtenerPorId((int) $id);
+            $paciente = $this->service->obtenerPorId((int) $id, $this->usuarioAutenticado());
             
             return $this->jsonResponse(200, $paciente);
         } catch (\Throwable $e) {

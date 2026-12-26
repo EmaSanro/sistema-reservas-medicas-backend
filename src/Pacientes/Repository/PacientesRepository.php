@@ -7,6 +7,7 @@ use App\Auth\Model\Roles;
 use App\Auth\Model\Usuario;
 use App\Pacientes\Exceptions\PacienteNotFoundException;
 use App\Pacientes\Validators\PacienteSearchValidator;
+use App\Reservas\Model\EstadoReserva;
 use App\Shared\Repository;
 use App\Shared\Search\SearchQueryBuilder;
 use PDO;
@@ -24,22 +25,69 @@ class PacientesRepository extends Repository
         return Usuario::class;
     }
 
-    public function listar(array $filtros = [], int $page = 1, int $limit = 10): array
+    /**
+     * @param int|null $atendidoPor si viene, solo los pacientes vinculados a
+     *                              ese profesional (ver condicionAtendidoPor)
+     */
+    public function listar(array $filtros = [], int $page = 1, int $limit = 10, ?int $atendidoPor = null): array
     {
         $built = SearchQueryBuilder::build(PacienteSearchValidator::definitions(), $filtros);
 
         $where = array_merge(["rol = :rol"], $built['where']);
         $params = array_merge(["rol" => Roles::PACIENTE], $built['params']);
 
+        if ($atendidoPor !== null) {
+            [$condicion, $paramsCondicion] = self::condicionAtendidoPor($atendidoPor);
+            $where[] = $condicion;
+            $params += $paramsCondicion;
+        }
+
         $sql = "SELECT " . Usuario::columnasSelect() . " FROM usuario WHERE " . implode(" AND ", $where);
         return $this->findPaginatedByQuery($sql, $params, $page, $limit);
     }
 
-    public function obtenerPorId(int $id): Usuario|null
+    /**
+     * @param int|null $atendidoPor si viene, devuelve null cuando el paciente
+     *                              no esta vinculado a ese profesional
+     */
+    public function obtenerPorId(int $id, ?int $atendidoPor = null): Usuario|null
     {
         $sql = "SELECT " . Usuario::columnasSelect() . " FROM usuario WHERE id = :id AND rol = :rol";
-        $paciente = $this->findOneByQuery($sql, ["id" => $id, "rol" => Roles::PACIENTE]);
-        return $paciente;
+        $params = ["id" => $id, "rol" => Roles::PACIENTE];
+
+        if ($atendidoPor !== null) {
+            [$condicion, $paramsCondicion] = self::condicionAtendidoPor($atendidoPor);
+            $sql .= " AND " . $condicion;
+            $params += $paramsCondicion;
+        }
+
+        return $this->findOneByQuery($sql, $params);
+    }
+
+    /**
+     * Unico lugar donde se define que un paciente "fue atendido" por un
+     * profesional: tiene con el al menos una reserva en estado vinculante
+     * (EstadoReserva::vinculantes). Asume que la tabla usuario no tiene alias.
+     *
+     * @return array{0: string, 1: array<string, mixed>} condicion SQL y sus parametros
+     */
+    private static function condicionAtendidoPor(int $idProfesional): array
+    {
+        $params = ["atendido_por" => $idProfesional];
+        $placeholders = [];
+        foreach (EstadoReserva::vinculantes() as $i => $estado) {
+            $params["estado_vinculante_{$i}"] = $estado;
+            $placeholders[] = ":estado_vinculante_{$i}";
+        }
+
+        $condicion = "EXISTS (
+            SELECT 1 FROM reservas r
+            WHERE r.idpaciente = usuario.id
+              AND r.idprofesional = :atendido_por
+              AND r.estado IN (" . implode(", ", $placeholders) . ")
+        )";
+
+        return [$condicion, $params];
     }
     
     public function registrarPaciente(Usuario $usuario, string $passwordHash): Usuario

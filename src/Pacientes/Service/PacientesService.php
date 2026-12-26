@@ -24,18 +24,30 @@ class PacientesService {
         private AuthRepository $authRepo,
         private RateLimiter $rateLimiter){ }
 
-    public function listar(array $filtros = [], int $page = 1, int $limit = 10): array {
-        $paginated = $this->repo->listar($filtros, $page, $limit);
+    public function listar(array $filtros, int $page, int $limit, UsuarioAutenticado $usuario): array {
+        $paginated = $this->repo->listar($filtros, $page, $limit, self::alcance($usuario));
         $paginated['data'] = array_map(fn($paciente) => PacienteMapper::toResponse($paciente), $paginated['data']);
         return $paginated;
     }
 
-    public function obtenerPorId(int $id): RespuestaPaciente {
-        $paciente = $this->repo->obtenerPorId($id);
+    public function obtenerPorId(int $id, UsuarioAutenticado $usuario): RespuestaPaciente {
+        // Un paciente que existe pero no fue atendido por este profesional da
+        // el mismo 404 que uno inexistente: asi no se puede sondear que ids
+        // corresponden a pacientes de la clinica.
+        $paciente = $this->repo->obtenerPorId($id, self::alcance($usuario));
         if(!$paciente) {
             throw new PacienteNotFoundException($id);
         }
         return PacienteMapper::toResponse($paciente);
+    }
+
+    /**
+     * Que pacientes puede ver el usuario: el admin, todos (null); cualquier
+     * otro rol, solo los vinculados a el por una reserva. Por defecto se
+     * restringe: un rol nuevo no hereda acceso a todos los pacientes.
+     */
+    private static function alcance(UsuarioAutenticado $usuario): ?int {
+        return $usuario->esAdmin() ? null : $usuario->id;
     }
 
     public function registrarPaciente(CrearPacienteRequest $request, string $ip): RespuestaPaciente {
