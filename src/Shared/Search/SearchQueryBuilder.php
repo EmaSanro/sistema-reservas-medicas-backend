@@ -34,6 +34,14 @@ final class SearchQueryBuilder {
                     $where[] = "{$def->sqlColumn} = :{$paramName}";
                     $params[$paramName] = $value;
                     break;
+                case FilterOperator::DESDE:
+                    $where[] = "{$def->sqlColumn} >= :{$paramName}";
+                    $params[$paramName] = $value;
+                    break;
+                case FilterOperator::HASTA:
+                    $where[] = "{$def->sqlColumn} < DATE_ADD(:{$paramName}, INTERVAL 1 DAY)";
+                    $params[$paramName] = $value;
+                    break;
             }
 
             if($def->requiredJoin !== null && !in_array($def->requiredJoin, $joins, true)) {

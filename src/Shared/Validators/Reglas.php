@@ -54,6 +54,17 @@ final class Reglas {
         };
     }
 
+    /**
+     * Texto de una sola linea: para lo que termina en un encabezado de correo,
+     * donde un salto de linea permitiria inyectar otros.
+     */
+    public static function linea(int $max): Closure {
+        $texto = self::texto($max);
+        return static function (mixed $valor) use ($texto): ?string {
+            return $texto($valor) ?? (preg_match('/[\r\n\t]/', $valor) ? "No puede tener saltos de línea" : null);
+        };
+    }
+
     public static function email(int $max = 150): Closure {
         return static function (mixed $valor) use ($max): ?string {
             if (!is_string($valor) || filter_var(trim($valor), FILTER_VALIDATE_EMAIL) === false) {
