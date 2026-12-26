@@ -7,6 +7,7 @@ use App\Auth\Exceptions\PasswordTemporalException;
 use App\Auth\Exceptions\UsuarioInactivoException;
 use App\Auth\Repository\AuthRepository;
 use App\Security\JwtHandler;
+use App\Security\RequestContext;
 use App\Security\UsuarioAutenticado;
 use App\Shared\Configuracion\ConfiguracionRepository;
 use App\Soporte\ContactoSoporte;
@@ -23,6 +24,10 @@ class AuthMiddleware {
      */
     public static function handle(array $rolesPermitidos = [], bool $permitePasswordTemporal = false): UsuarioAutenticado {
         $payload = JwtHandler::validateToken();
+        if (!RequestContext::tieneUsuario()) {
+            // Una vez por request, y antes de tocar la base.
+            LimiteSimultaneo::porUsuario((int) $payload->id);
+        }
 
         // El token dura una hora y sus datos quedan congelados al emitirse.
         // El estado y el rol se leen de la base en cada request para que una
