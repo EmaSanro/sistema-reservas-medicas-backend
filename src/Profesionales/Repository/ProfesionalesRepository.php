@@ -25,13 +25,16 @@ class ProfesionalesRepository extends Repository
         return Profesional::class;
     }
 
-    public function listar(array $filtros = [], int $page = 1, int $limit = 10): array
+    public function listar(array $filtros = [], int $page = 1, int $limit = 10, bool $soloActivos = false): array
     {
         $built = SearchQueryBuilder::build(ProfesionalSearchValidator::definitions(), $filtros);
 
         $joins = array_merge(["JOIN profesional p ON u.id = p.idprofesional"], $built['joins']);
         $where = array_merge(["u.rol = :rol"], $built['where']);
         $params = array_merge(["rol" => Roles::PROFESIONAL], $built['params']);
+        if ($soloActivos) {
+            $where[] = "u.activo = 1";
+        }
 
         $sql = "SELECT " . Usuario::columnasSelect('u') . ", p.profesion FROM usuario u "
              . implode(" ", $joins)
@@ -40,14 +43,21 @@ class ProfesionalesRepository extends Repository
         return $this->findPaginatedByQuery($sql, $params, $page, $limit);
     }
 
-    public function obtenerPorId(int $id): Profesional|null
+    /**
+     * @param bool $soloActivos true para las vistas publicas: un profesional
+     *                          dado de baja se trata como inexistente
+     */
+    public function obtenerPorId(int $id, bool $soloActivos = false): Profesional|null
     {
         $sql = "SELECT " . Usuario::columnasSelect('u') . ", p.profesion
                 FROM usuario u
                 JOIN profesional p ON u.id = p.idprofesional
                 WHERE u.id = :id";
-        $data = $this->findOneByQuery($sql, ["id" => $id]);
-        return $data;
+        if ($soloActivos) {
+            $sql .= " AND u.activo = 1";
+        }
+
+        return $this->findOneByQuery($sql, ["id" => $id]);
     }
 
     /**

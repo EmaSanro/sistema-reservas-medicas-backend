@@ -16,6 +16,7 @@ class ProfesionalesController extends BaseController {
     #[OA\Get(
         path: "/profesionales",
         summary: "Listado de los profesionales. Opcionalmente se pueden pasar filtros como query params (nombre, apellido, email, telefono, profesion, ciudad, direccion)",
+        description: "Ruta pública. Solo incluye profesionales en actividad; los dados de baja se listan únicamente si el request trae el token de un admin.",
         tags: ["Profesionales"]
     )]
     #[OA\Parameter(name: "nombre", in: "query", required: false, schema: new OA\Schema(type: "string"))]
@@ -53,7 +54,11 @@ class ProfesionalesController extends BaseController {
             $filtros = ProfesionalSearchValidator::validar($this->extractFilterParams());
             ['page' => $page, 'limit' => $limit] = $this->extractPagination();
 
-            $paginated = $this->service->listar($filtros, $page, $limit);
+            // Ruta publica: quien no es admin solo ve profesionales en actividad.
+            $usuario = $this->usuarioOpcional();
+            $soloActivos = $usuario === null || !$usuario->esAdmin();
+
+            $paginated = $this->service->listar($filtros, $page, $limit, $soloActivos);
 
             return $this->paginatedResponse(200, $paginated['data'], $paginated['total'], $page, $limit);
         } catch (\Throwable $e) {
@@ -64,8 +69,8 @@ class ProfesionalesController extends BaseController {
     #[OA\Get(
         path: "/profesionales/{id}",
         summary: "Obtener un profesional por su id",
-        tags: ["Profesionales"],
-        security: [ ["bearerAuth" => []] ]
+        description: "Ruta pública, con los mismos datos que el listado. Un profesional dado de baja responde 404, salvo que el request traiga el token de un admin.",
+        tags: ["Profesionales"]
     )]
     #[OA\Parameter(
         name: "id",
@@ -92,7 +97,11 @@ class ProfesionalesController extends BaseController {
         try {
             ProfesionalesValidator::validarID($id);
 
-            $profesional = $this->service->obtenerPorId((int) $id);
+            // Igual que el listado publico: quien no es admin solo ve profesionales en actividad.
+            $usuario = $this->usuarioOpcional();
+            $soloActivos = $usuario === null || !$usuario->esAdmin();
+
+            $profesional = $this->service->obtenerPorId((int) $id, $soloActivos);
 
             return $this->jsonResponse(200, $profesional);
         } catch (\Throwable $e) {

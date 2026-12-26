@@ -22,14 +22,14 @@ class ProfesionalesService {
         private ReservasRepository $reservaRepo,
         private AuthRepository $authRepository) { }
 
-    public function listar(array $filtros = [], int $page = 1, int $limit = 10): array {
-        $paginated = $this->repo->listar($filtros, $page, $limit);
+    public function listar(array $filtros = [], int $page = 1, int $limit = 10, bool $soloActivos = false): array {
+        $paginated = $this->repo->listar($filtros, $page, $limit, $soloActivos);
         $paginated['data'] = array_map(fn($profesional) => ProfesionalMapper::toResponse($profesional), $paginated['data']);
         return $paginated;
     }
 
-    public function obtenerPorId(int $id): RespuestaProfesional {
-        $profesional = $this->repo->obtenerPorId($id);
+    public function obtenerPorId(int $id, bool $soloActivos = false): RespuestaProfesional {
+        $profesional = $this->repo->obtenerPorId($id, $soloActivos);
         if(!$profesional) {
             throw new ProfesionalNotFoundException($id);
         }

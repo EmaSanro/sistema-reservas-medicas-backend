@@ -14,7 +14,7 @@ $profesionalesService = new ProfesionalesService($profesionalesRepository, $rese
 $profesionalesController = new ProfesionalesController($profesionalesService);
 
 $router->get('/api/profesionales', [$profesionalesController, "listar"]);
-$router->get('/api/profesionales/:id', [$profesionalesController, "obtenerPorId"], [Roles::ADMIN, Roles::PROFESIONAL]);
+$router->get('/api/profesionales/:id', [$profesionalesController, "obtenerPorId"]);
 $router->post("/api/profesionales/registrar", [$profesionalesController, "registrarProfesional"], [Roles::ADMIN]);
 $router->patch("/api/profesionales/:id", [$profesionalesController, "actualizarProfesional"], [Roles::PROFESIONAL, Roles::ADMIN]);
 $router->delete("/api/profesionales/:id", [$profesionalesController, "darDeBajaProfesional"], [Roles::ADMIN]);
