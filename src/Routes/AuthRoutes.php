@@ -12,3 +12,4 @@ $authService = new AuthService($authRepository, $rateLimiter);
 $authController = new AuthController($authService);
 
 $router->post("/api/auth/login", [$authController, "login"]);
+$router->get("/api/auth/me", [$authController, "me"], []);

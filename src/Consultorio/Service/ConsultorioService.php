@@ -2,7 +2,6 @@
 namespace App\Consultorio\Service;
 
 use App\Auth\Exceptions\ForbiddenException;
-use App\Auth\Model\Roles;
 use App\Consultorio\DTOs\Request\ActualizarConsultorioRequest;
 use App\Consultorio\DTOs\Request\CrearConsultorioRequest;
 use App\Consultorio\DTOs\Response\RespuestaConsultorio;
@@ -11,10 +10,20 @@ use App\Consultorio\Exceptions\ConsultorioNotFoundException;
 use App\Consultorio\Mapper\ConsultorioMapper;
 use App\Consultorio\Model\Consultorio;
 use App\Consultorio\Repository\ConsultorioRepository;
+use App\Profesionales\Exceptions\ProfesionalNotFoundException;
+use App\Profesionales\Repository\ProfesionalesRepository;
+use App\Security\UsuarioAutenticado;
+use App\Shared\Exceptions\ConflictException;
+use App\Shared\Exceptions\DuplicatedEntryException;
 
 class ConsultorioService {
 
-    public function __construct(private ConsultorioRepository $repo) { }
+    private const MENSAJE_YA_TIENE_CONSULTORIO = "El profesional ya tiene un consultorio asignado";
+
+    public function __construct(
+        private ConsultorioRepository $repo,
+        private ProfesionalesRepository $profesionalesRepo,
+    ) { }
 
     public function listar(array $filtros = [], int $page = 1, int $limit = 10): array {
         $paginated = $this->repo->listar($filtros, $page, $limit);
@@ -31,33 +40,42 @@ class ConsultorioService {
         return ConsultorioMapper::toResponse($consultorio);
     }
 
-    public function crearConsultorio(CrearConsultorioRequest $request, mixed $usuario): RespuestaConsultorio {
+    public function crearConsultorio(CrearConsultorioRequest $request, UsuarioAutenticado $usuario): RespuestaConsultorio {
         $consultorio = ConsultorioMapper::fromRequestCrear($request);
 
         if($this->repo->buscarPorCiudadDireccion($consultorio->getCiudad(), $consultorio->getDireccion())) {
             throw new ConsultorioAlreadyExistsException("direccion", $consultorio->getDireccion());
         }
-        
-        $idProfesional = $usuario->rol == Roles::PROFESIONAL ? $usuario->id : null;
+
+        // Un profesional solo puede crear su propio consultorio: el
+        // idProfesional del request se ignora. El admin puede asignarlo a un
+        // profesional o dejarlo sin asignar.
+        $idProfesional = $usuario->esProfesional() ? $usuario->id : $request->getIdProfesional();
+
+        if($idProfesional !== null) {
+            if(!$usuario->esProfesional() && !$this->profesionalesRepo->existePorId($idProfesional)) {
+                throw new ProfesionalNotFoundException($idProfesional);
+            }
+            if($this->repo->existeParaProfesional($idProfesional)) {
+                throw new ConflictException(self::MENSAJE_YA_TIENE_CONSULTORIO);
+            }
+        }
 
         $consultorio->setIdprofesional($idProfesional);
 
-        $consultorioCreado = $this->repo->crearConsultorio($consultorio);
+        try {
+            $consultorioCreado = $this->repo->crearConsultorio($consultorio);
+        } catch (DuplicatedEntryException) {
+            // Carrera entre el chequeo de arriba y el INSERT: el unico indice
+            // UNIQUE de la tabla es el de idprofesional.
+            throw new ConflictException(self::MENSAJE_YA_TIENE_CONSULTORIO);
+        }
 
         return ConsultorioMapper::toResponse($consultorioCreado);
     }
 
-    public function actualizarConsultorio(ActualizarConsultorioRequest $request, int $id, mixed $usuario): RespuestaConsultorio {
-        /** @var Consultorio|null $consultorio */
-        $consultorio = $this->repo->findById($id);
-        if(!$consultorio) {
-            throw new ConsultorioNotFoundException($id);
-        }
-
-        // findById ya trajo el idprofesional; no hace falta volver a consultarlo.
-        if($usuario->rol !== Roles::ADMIN && $consultorio->getIdProfesional() !== (int) $usuario->id) {
-            throw new ForbiddenException("No tienes permisos para actualizar un consultorio que no es tuyo!");
-        }
+    public function actualizarConsultorio(ActualizarConsultorioRequest $request, int $id, UsuarioAutenticado $usuario): RespuestaConsultorio {
+        $consultorio = $this->obtenerPropio($id, $usuario, "No tienes permisos para actualizar un consultorio que no es tuyo!");
 
         // Patch sobre la entidad cargada: los campos ausentes conservan su valor.
         ConsultorioMapper::aplicarActualizacion($consultorio, $request);
@@ -73,14 +91,27 @@ class ConsultorioService {
         return ConsultorioMapper::toResponse($consultorioActualizado);
     }
 
-    public function borrarConsultorio(int $id, mixed $usuario): void {
-        if(!$this->repo->findById($id)) {
+    public function borrarConsultorio(int $id, UsuarioAutenticado $usuario): void {
+        $this->obtenerPropio($id, $usuario, "No puedes eliminar un consultorio ajeno!");
+
+        $this->repo->borrarConsultorio($id);
+    }
+
+    /**
+     * Carga el consultorio y verifica que el usuario pueda modificarlo: el
+     * admin puede con cualquiera, el profesional solo con el suyo.
+     */
+    private function obtenerPropio(int $id, UsuarioAutenticado $usuario, string $mensajeSinPermiso): Consultorio {
+        /** @var Consultorio|null $consultorio */
+        $consultorio = $this->repo->findById($id);
+        if(!$consultorio) {
             throw new ConsultorioNotFoundException($id);
         }
-        $consultorio = $this->repo->esAtendidoPor($id);
-        if($usuario->rol == Roles::PROFESIONAL && $consultorio["idprofesional"] != $usuario->id) {
-            throw new ForbiddenException("No puedes eliminar un consultorio ajeno!");
+
+        if(!$usuario->esAdmin() && $consultorio->getIdProfesional() !== $usuario->id) {
+            throw new ForbiddenException($mensajeSinPermiso);
         }
-        $this->repo->borrarConsultorio($id);
+
+        return $consultorio;
     }
 }

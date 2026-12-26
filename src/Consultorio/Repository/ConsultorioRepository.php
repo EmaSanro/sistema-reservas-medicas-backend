@@ -5,7 +5,6 @@ use App\Consultorio\Model\Consultorio;
 use App\Consultorio\Validators\ConsultorioSearchValidator;
 use App\Shared\Repository;
 use App\Shared\Search\SearchQueryBuilder;
-use PDO;
 
 class ConsultorioRepository extends Repository {
 
@@ -99,11 +98,17 @@ class ConsultorioRepository extends Repository {
         return $consultorios;
     }
 
-    public function esAtendidoPor(int $idConsultorio): mixed {
-        $query = $this->db->prepare("
-            SELECT idprofesional FROM consultorio WHERE id = :id
-        ");
-        $query->execute(["id" => $idConsultorio]);
-        return $query->fetch(PDO::FETCH_ASSOC);
+    public function existeParaProfesional(int $idProfesional): bool {
+        return $this->existsByQuery(
+            "SELECT 1 FROM consultorio WHERE idprofesional = :idprofesional LIMIT 1",
+            ["idprofesional" => $idProfesional]
+        );
+    }
+
+    public function obtenerPorProfesional(int $idProfesional): ?Consultorio {
+        return $this->findOneByQuery(
+            "SELECT * FROM consultorio WHERE idprofesional = :idprofesional LIMIT 1",
+            ["idprofesional" => $idProfesional]
+        );
     }
 }

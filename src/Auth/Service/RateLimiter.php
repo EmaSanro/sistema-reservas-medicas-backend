@@ -31,6 +31,8 @@ final class RateLimiter
     /** 1 de cada N escrituras dispara la purga de filas viejas. */
     private const PURGE_PROBABILITY = 100;
 
+    private const KEY_MAX_LENGTH = 190;
+
     /**
      * intentos => minutos de bloqueo, de mayor a menor severidad.
      * Gana el primer nivel que aplica.
@@ -181,7 +183,9 @@ final class RateLimiter
      */
     private function normalize(string $identifier): string
     {
-        return mb_strtolower(trim($identifier));
+        // El recorte acompaña al ancho de access_attempt.key_value: un
+        // identificador mas largo no puede romper el INSERT del contador.
+        return mb_substr(mb_strtolower(trim($identifier)), 0, self::KEY_MAX_LENGTH);
     }
 
     /**

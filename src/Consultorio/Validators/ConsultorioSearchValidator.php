@@ -21,7 +21,7 @@ final class ConsultorioSearchValidator extends SearchFilterValidator {
                 ? null : "Debe ser un número entero positivo";
 
         return [
-            'ciudad'        => new FilterDefinition('ciudad',        'ciudad',        FilterOperator::LIKE_CONTAINS, $soloLetras),
+            'ciudad'        => new FilterDefinition('ciudad',        'ciudad',        FilterOperator::LIKE_CONTAINS, $direccion),
             'direccion'     => new FilterDefinition('direccion',     'direccion',     FilterOperator::LIKE_CONTAINS, $direccion),
             'idprofesional' => new FilterDefinition('idprofesional', 'idprofesional', FilterOperator::EQUALS,        $enteroPositivo),
         ];

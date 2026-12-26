@@ -14,4 +14,19 @@ class EstadoReserva {
             self::CANCELADA
         ];
     }
+
+    /**
+     * Estados que establecen una relacion de atencion entre paciente y
+     * profesional: un turno vigente o uno que ya ocurrio. Una reserva
+     * cancelada no cuenta. Define a que pacientes puede ver un profesional.
+     *
+     * @return list<string>
+     */
+    public static function vinculantes(): array {
+        return [
+            self::CONFIRMADA,
+            self::COMPLETADA,
+            self::NO_ASISTIO,
+        ];
+    }
 }

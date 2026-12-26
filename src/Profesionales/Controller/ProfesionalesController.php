@@ -16,6 +16,7 @@ class ProfesionalesController extends BaseController {
     #[OA\Get(
         path: "/profesionales",
         summary: "Listado de los profesionales. Opcionalmente se pueden pasar filtros como query params (nombre, apellido, email, telefono, profesion, ciudad, direccion)",
+        description: "Ruta pública. Solo incluye profesionales en actividad; los dados de baja se listan únicamente si el request trae el token de un admin.",
         tags: ["Profesionales"]
     )]
     #[OA\Parameter(name: "nombre", in: "query", required: false, schema: new OA\Schema(type: "string"))]
@@ -46,14 +47,18 @@ class ProfesionalesController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "Filtro no permitido o valor invalido",
-        content: new OA\JsonContent(example:["ERROR" => "Filtro no permitido"])
+        content: new OA\JsonContent(example:["message" => "Filtro no permitido"])
     )]
     public function listar() {
         try {
             $filtros = ProfesionalSearchValidator::validar($this->extractFilterParams());
             ['page' => $page, 'limit' => $limit] = $this->extractPagination();
 
-            $paginated = $this->service->listar($filtros, $page, $limit);
+            // Ruta publica: quien no es admin solo ve profesionales en actividad.
+            $usuario = $this->usuarioOpcional();
+            $soloActivos = $usuario === null || !$usuario->esAdmin();
+
+            $paginated = $this->service->listar($filtros, $page, $limit, $soloActivos);
 
             return $this->paginatedResponse(200, $paginated['data'], $paginated['total'], $page, $limit);
         } catch (\Throwable $e) {
@@ -64,8 +69,8 @@ class ProfesionalesController extends BaseController {
     #[OA\Get(
         path: "/profesionales/{id}",
         summary: "Obtener un profesional por su id",
-        tags: ["Profesionales"],
-        security: [ ["bearerAuth" => []] ]
+        description: "Ruta pública, con los mismos datos que el listado. Un profesional dado de baja responde 404, salvo que el request traiga el token de un admin.",
+        tags: ["Profesionales"]
     )]
     #[OA\Parameter(
         name: "id",
@@ -81,18 +86,22 @@ class ProfesionalesController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "ID invalido",
-        content: new OA\JsonContent(example:["ERROR" => "El id ingresado no es valido"])
+        content: new OA\JsonContent(example:["message" => "El id ingresado no es valido"])
     )]
     #[OA\Response(
         response: 404,
         description: "No se hallo un profesional con ese id",
-        content: new OA\JsonContent(example:["ERROR" => "No se encontro un profesional con ese id"])
+        content: new OA\JsonContent(example:["message" => "No se encontro un profesional con ese id"])
     )]
     public function obtenerPorId(string $id) {
         try {
             ProfesionalesValidator::validarID($id);
 
-            $profesional = $this->service->obtenerPorId((int) $id);
+            // Igual que el listado publico: quien no es admin solo ve profesionales en actividad.
+            $usuario = $this->usuarioOpcional();
+            $soloActivos = $usuario === null || !$usuario->esAdmin();
+
+            $profesional = $this->service->obtenerPorId((int) $id, $soloActivos);
 
             return $this->jsonResponse(200, $profesional);
         } catch (\Throwable $e) {
@@ -118,16 +127,16 @@ class ProfesionalesController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "Solicitud erronea: Campos invalidos | formato de contraseña incorrecto",
-        content: new OA\JsonContent(example:["ERROR" => "La contraseña debe tener un caracter especial!"])
+        content: new OA\JsonContent(example:["message" => "La contraseña debe tener un caracter especial!"])
     )]
     #[OA\Response(
         response: 409,
         description: "Conflicto: Usuario existente!",
-        content: new OA\JsonContent(example:["ERROR" => "Ya existe un usuario registrado con ese email y/o telefono ingresado/s"])
+        content: new OA\JsonContent(example:["message" => "Ya existe un usuario registrado con ese email y/o telefono ingresado/s"])
     )]
     public function registrarProfesional() {
         try {
-            $input = json_decode(file_get_contents('php://input'), true) ?? [];
+            $input = $this->jsonBody();
 
             ProfesionalesValidator::validarRequestCrear($input);
             $profesionalCreado = $this->service->registrarProfesional(ProfesionalMapper::toRequestCrear($input));
@@ -162,24 +171,24 @@ class ProfesionalesController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "Solicitud erronea: Campos invalidos | ID invalido",
-        content: new OA\JsonContent(example:["ERROR" => "JSON invalido"])
+        content: new OA\JsonContent(example:["message" => "JSON invalido"])
     )]
     #[OA\Response(
         response: 404,
         description: "Profesional no encontrado",
-        content: new OA\JsonContent(example:["ERROR" => "No se encontro un profesional con ese id"])
+        content: new OA\JsonContent(example:["message" => "No se encontro un profesional con ese id"])
     )]
     #[OA\Response(
         response: 409,
         description: "Conflicto: Usuario ya existente con esos datos!",
-        content: new OA\JsonContent(example:["ERROR" => "Ya existe un usuario con ese email y/o telefono ingresado/s"])
+        content: new OA\JsonContent(example:["message" => "Ya existe un usuario con ese email y/o telefono ingresado/s"])
     )]
     public function actualizarProfesional(string $id) {
         try {
             $usuario = $this->usuarioAutenticado();
             ProfesionalesValidator::validarID($id);
     
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
+            $input = $this->jsonBody();
             ProfesionalesValidator::validarRequestActualizar($input);
             
             $profesionalActualizado = $this->service->actualizarProfesional((int) $id, ProfesionalMapper::toRequestActualizar($input), $usuario);
@@ -224,22 +233,22 @@ class ProfesionalesController extends BaseController {
     #[OA\Response(
         response: 400,
         description: "Solicitud erronea: ID invalido | no hay motivo de baja | motivo muy largo",
-        content: new OA\JsonContent(example:["ERROR" => "ID Invalido"])
+        content: new OA\JsonContent(example:["message" => "ID Invalido"])
     )]
     #[OA\Response(
         response: 404,
         description: "Profesional no encontrado",
-        content: new OA\JsonContent(example:["ERROR" => "No se encontro un profesional a eliminar con ese id"])
+        content: new OA\JsonContent(example:["message" => "No se encontro un profesional a eliminar con ese id"])
     )]
     public function darDeBajaProfesional(string $id) {
         try {
             ProfesionalesValidator::validarID($id);
-            $input = json_decode(file_get_contents("php://input"), true) ?? [];
-            ProfesionalesValidator::validarInputBajaPaciente($input);
+            $input = $this->jsonBody();
+            ProfesionalesValidator::validarInputBajaProfesional($input);
 
-            $this->service->darDeBajaProfesional($id, $input["motivo"]);
+            $this->service->darDeBajaProfesional((int) $id, trim($input["motivo"]));
 
-            return $this->jsonResponse(204, "");
+            return $this->noContent();
         } catch (\Throwable $e) {
             ErrorMiddleware::handleException($e);
         }

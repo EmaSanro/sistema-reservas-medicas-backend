@@ -2,6 +2,8 @@
 namespace App\Consultorio\Model;
 
 use App\Shared\Entity;
+use App\Shared\Exceptions\BusinessValidationException;
+use App\Shared\Validators\Reglas;
 
 class Consultorio extends Entity
 {
@@ -24,6 +26,7 @@ class Consultorio extends Entity
         $consultorio->setHorarioApertura($horario_apertura);
         $consultorio->setHorarioCierre($horario_cierre);
         $consultorio->setIdprofesional($idprofesional);
+        $consultorio->validarHorarios();
 
         return $consultorio;
     }
@@ -42,12 +45,45 @@ class Consultorio extends Entity
 
     public function setHorarioApertura(string $horario_apertura): void
     {
+        $this->validarFormatoHorario($horario_apertura, 'horario_apertura');
         $this->horario_apertura = $horario_apertura;
     }
 
     public function setHorarioCierre(string $horario_cierre): void
     {
+        $this->validarFormatoHorario($horario_cierre, 'horario_cierre');
         $this->horario_cierre = $horario_cierre;
+    }
+
+    /**
+     * Invariante del consultorio: abre antes de cerrar. Va en la entidad y no
+     * solo en el validator porque una actualizacion parcial puede traer un
+     * unico horario, y recien al combinarlo con el persistido se sabe si el
+     * par resultante es coherente.
+     */
+    public function validarHorarios(): void
+    {
+        if ($this->horario_apertura >= $this->horario_cierre) {
+            throw new BusinessValidationException("El horario de cierre debe ser posterior al de apertura", 'horario_cierre');
+        }
+    }
+
+    /**
+     * Indica si un turno que arranca a $horaInicio y termina a $horaFin
+     * (ambas "HH:MM") cae completo dentro del horario de atencion.
+     */
+    public function atiendeEntre(string $horaInicio, string $horaFin): bool
+    {
+        return $horaInicio >= $this->horario_apertura
+            && $horaFin <= $this->horario_cierre
+            && $horaInicio < $horaFin;
+    }
+
+    private function validarFormatoHorario(string $horario, string $campo): void
+    {
+        if (!Reglas::esHorario($horario)) {
+            throw new BusinessValidationException("El campo {$campo} debe tener formato HH:MM (24hs)", $campo);
+        }
     }
 
     public function setIdprofesional(int|null $idprofesional): void
@@ -88,7 +124,7 @@ class Consultorio extends Entity
         $consultorio->direccion = $data["direccion"];
         $consultorio->horario_apertura = date("H:i", strtotime($data["horario_apertura"]));
         $consultorio->horario_cierre = date("H:i", strtotime($data["horario_cierre"]));
-        $consultorio->idprofesional = $data["idprofesional"] ?? null;
+        $consultorio->idprofesional = isset($data["idprofesional"]) ? (int) $data["idprofesional"] : null;
 
         return $consultorio;
     }

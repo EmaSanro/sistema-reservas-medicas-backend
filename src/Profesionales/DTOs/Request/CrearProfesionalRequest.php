@@ -12,18 +12,18 @@ class CrearProfesionalRequest {
     #[Oa\Property(example: "Odontologo")]
     private string $profesion;
     #[Oa\Property(example: "roberFalcao@outlook.com")]
-    private string|null $email;
+    private string $email;
     #[Oa\Property(example: "0984728910")]
-    private string|null $telefono;
+    private string $telefono;
     #[Oa\Property(example: "Rober13#")]
     private string $password;
 
-    public function __construct(string $nombre, string $apellido, string $profesion, string|null $email, string|null $telefono, string $password) {
+    public function __construct(string $nombre, string $apellido, string $profesion, string $email, string $telefono, string $password) {
         $this->nombre = $nombre;
         $this->apellido = $apellido;
         $this->profesion = $profesion;
-        $this->email = $email ?? null;
-        $this->telefono = $telefono ?? null;
+        $this->email = $email;
+        $this->telefono = $telefono;
         $this->password = $password;
     }
 
@@ -38,11 +38,11 @@ class CrearProfesionalRequest {
         return $this->profesion;
     }
 
-    public function getEmail(): string|null {
+    public function getEmail(): string {
         return $this->email;
     }
 
-    public function getTelefono(): string|null {
+    public function getTelefono(): string {
         return $this->telefono;
     }
 

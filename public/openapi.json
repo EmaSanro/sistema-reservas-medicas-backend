@@ -50,23 +50,31 @@
                         }
                     },
                     "401": {
-                        "description": "Datos incorrectos",
+                        "description": "Credenciales incorrectas, o credenciales correctas de una cuenta dada de baja. El segundo caso trae code USUARIO_INACTIVO y, si estan configurados, los datos de contacto de la clinica para reactivarla. Con credenciales incorrectas nunca se informa el estado de la cuenta.",
                         "content": {
                             "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "ERROR": "Credenciales incorrectas"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "La cuenta se encuentra dada de baja",
-                        "content": {
-                            "application/json": {
-                                "schema": {},
-                                "example": {
-                                    "message": "Este usuario se encuentra dado de baja"
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorAutenticacion"
+                                },
+                                "examples": {
+                                    "credenciales": {
+                                        "summary": "Credenciales incorrectas",
+                                        "value": {
+                                            "message": "Las credenciales proporcionadas son incorrectas. Por favor, verifica tu email/telefono y contraseña."
+                                        }
+                                    },
+                                    "inactiva": {
+                                        "summary": "Cuenta dada de baja",
+                                        "value": {
+                                            "message": "Tu cuenta está inactiva. Para reactivarla, comunicate con la administración de la clínica.",
+                                            "code": "USUARIO_INACTIVO",
+                                            "contacto": {
+                                                "email": "soporte@clinica.com",
+                                                "telefono": "+54 291 450-0000",
+                                                "horario": "Lunes a viernes de 8 a 18"
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -83,6 +91,73 @@
                         }
                     }
                 }
+            }
+        },
+        "/auth/me": {
+            "get": {
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Datos del usuario autenticado",
+                "operationId": "a704d977349d64c575fcbf6ac1678ba4",
+                "responses": {
+                    "200": {
+                        "description": "Datos actuales del usuario dueño del token",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UsuarioActualResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Token no proporcionado, invalido o expirado, o cuenta dada de baja (code USUARIO_INACTIVO, con los datos de contacto de la clinica)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorAutenticacion"
+                                },
+                                "examples": {
+                                    "token": {
+                                        "summary": "Token invalido o expirado",
+                                        "value": {
+                                            "message": "Token invalido o expirado"
+                                        }
+                                    },
+                                    "inactiva": {
+                                        "summary": "Cuenta dada de baja",
+                                        "value": {
+                                            "message": "Tu cuenta está inactiva. Para reactivarla, comunicate con la administración de la clínica.",
+                                            "code": "USUARIO_INACTIVO",
+                                            "contacto": {
+                                                "email": "soporte@clinica.com",
+                                                "telefono": "+54 291 450-0000",
+                                                "horario": "Lunes a viernes de 8 a 18"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El usuario del token ya no existe",
+                        "content": {
+                            "application/json": {
+                                "schema": {},
+                                "example": {
+                                    "message": "Usuario con identificador '10' no encontrado"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
             }
         },
         "/consultorios": {
@@ -171,7 +246,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Filtro no permitido"
+                                    "message": "Filtro no permitido"
                                 }
                             }
                         }
@@ -216,7 +291,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Formato de horario invalido"
+                                    "message": "Formato de horario invalido"
                                 }
                             }
                         }
@@ -227,7 +302,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Ya existe un consultorio registrado en esa ciudad y direccion"
+                                    "message": "Ya existe un consultorio registrado en esa ciudad y direccion"
                                 }
                             }
                         }
@@ -274,7 +349,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No se ha encontrado un consultorio con ese id"
+                                    "message": "No se ha encontrado un consultorio con ese id"
                                 }
                             }
                         }
@@ -329,7 +404,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Datos invalidos"
+                                    "message": "Datos invalidos"
                                 }
                             }
                         }
@@ -340,7 +415,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No se encontro un consultorio para actualizar con ese id"
+                                    "message": "No se encontro un consultorio para actualizar con ese id"
                                 }
                             }
                         }
@@ -351,7 +426,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Ya existe un consultorio con la direccion y ciudad ingresadas"
+                                    "message": "Ya existe un consultorio con la direccion y ciudad ingresadas"
                                 }
                             }
                         }
@@ -394,7 +469,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "El id ingresado es invalido"
+                                    "message": "El id ingresado es invalido"
                                 }
                             }
                         }
@@ -405,7 +480,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No se encontro un consultorio para eliminar"
+                                    "message": "No se encontro un consultorio para eliminar"
                                 }
                             }
                         }
@@ -424,7 +499,7 @@
                     "Notas"
                 ],
                 "summary": "Crear una nota sobre una reserva propia",
-                "description": "Solo el profesional dueño de la reserva puede crear la nota. La respuesta separa la nota guardada de los adjuntos que fallaron.",
+                "description": "Solo el profesional dueño de la reserva puede crear la nota. La respuesta separa la nota guardada de los adjuntos que fallaron. Sin adjuntos alcanza con un body JSON. Para subir archivos (PDF, JPG o PNG de hasta 5MB, máximo 10 por solicitud) se envía multipart/form-data con los mismos campos más los archivos en \"archivos[]\".",
                 "operationId": "02aac40933205003da181b9b0d6d83c8",
                 "requestBody": {
                     "required": true,
@@ -849,6 +924,7 @@
                     "Pacientes"
                 ],
                 "summary": "Lista de pacientes. Opcionalmente se pueden pasar filtros como query params (nombre, apellido, email, telefono)",
+                "description": "El admin ve todos los pacientes. Un profesional solo ve a los pacientes con los que tiene o tuvo una reserva (Confirmada, Completada o No asistio); las canceladas no cuentan.",
                 "operationId": "60378d4b5186f70f0aa7fdfd4eff2200",
                 "parameters": [
                     {
@@ -937,7 +1013,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Filtro no permitido"
+                                    "message": "Filtro no permitido"
                                 }
                             }
                         }
@@ -982,7 +1058,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "La contraseña debe tener minimo 8 caracteres"
+                                    "message": "La contraseña debe tener minimo 8 caracteres"
                                 }
                             }
                         }
@@ -993,7 +1069,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Ya se registro un usuario con ese email y/o telefono"
+                                    "message": "Ya se registro un usuario con ese email y/o telefono"
                                 }
                             }
                         }
@@ -1018,6 +1094,7 @@
                     "Pacientes"
                 ],
                 "summary": "Paciente por ID",
+                "description": "Un profesional solo puede consultar a pacientes con los que tiene o tuvo una reserva no cancelada. Para cualquier otro id responde 404, igual que si no existiera.",
                 "operationId": "d5e464a193dd91710e5e17faa55b22f0",
                 "parameters": [
                     {
@@ -1046,7 +1123,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "el ID ingresado no es valido"
+                                    "message": "el ID ingresado no es valido"
                                 }
                             }
                         }
@@ -1057,7 +1134,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No hay un paciente con ese id"
+                                    "message": "No hay un paciente con ese id"
                                 }
                             }
                         }
@@ -1100,7 +1177,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "ID invalido"
+                                    "message": "ID invalido"
                                 }
                             }
                         }
@@ -1111,7 +1188,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No existe un paciente con el id especificado"
+                                    "message": "No existe un paciente con el id especificado"
                                 }
                             }
                         }
@@ -1166,7 +1243,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "JSON invalido"
+                                    "message": "JSON invalido"
                                 }
                             }
                         }
@@ -1177,7 +1254,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Ya existe un usuario registrado con ese email y/o telefono"
+                                    "message": "Ya existe un usuario registrado con ese email y/o telefono"
                                 }
                             }
                         }
@@ -1196,6 +1273,7 @@
                     "Profesionales"
                 ],
                 "summary": "Listado de los profesionales. Opcionalmente se pueden pasar filtros como query params (nombre, apellido, email, telefono, profesion, ciudad, direccion)",
+                "description": "Ruta pública. Solo incluye profesionales en actividad; los dados de baja se listan únicamente si el request trae el token de un admin.",
                 "operationId": "7167299be780cdfbff07e37265a36f17",
                 "parameters": [
                     {
@@ -1310,7 +1388,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Filtro no permitido"
+                                    "message": "Filtro no permitido"
                                 }
                             }
                         }
@@ -1324,6 +1402,7 @@
                     "Profesionales"
                 ],
                 "summary": "Obtener un profesional por su id",
+                "description": "Ruta pública, con los mismos datos que el listado. Un profesional dado de baja responde 404, salvo que el request traiga el token de un admin.",
                 "operationId": "fe797f76ed23cb1f879d3ee1d6237c8e",
                 "parameters": [
                     {
@@ -1352,7 +1431,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "El id ingresado no es valido"
+                                    "message": "El id ingresado no es valido"
                                 }
                             }
                         }
@@ -1363,17 +1442,12 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No se encontro un profesional con ese id"
+                                    "message": "No se encontro un profesional con ese id"
                                 }
                             }
                         }
                     }
-                },
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ]
+                }
             },
             "delete": {
                 "tags": [
@@ -1426,7 +1500,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "ID Invalido"
+                                    "message": "ID Invalido"
                                 }
                             }
                         }
@@ -1437,7 +1511,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No se encontro un profesional a eliminar con ese id"
+                                    "message": "No se encontro un profesional a eliminar con ese id"
                                 }
                             }
                         }
@@ -1492,7 +1566,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "JSON invalido"
+                                    "message": "JSON invalido"
                                 }
                             }
                         }
@@ -1503,7 +1577,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No se encontro un profesional con ese id"
+                                    "message": "No se encontro un profesional con ese id"
                                 }
                             }
                         }
@@ -1514,7 +1588,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Ya existe un usuario con ese email y/o telefono ingresado/s"
+                                    "message": "Ya existe un usuario con ese email y/o telefono ingresado/s"
                                 }
                             }
                         }
@@ -1561,7 +1635,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "La contraseña debe tener un caracter especial!"
+                                    "message": "La contraseña debe tener un caracter especial!"
                                 }
                             }
                         }
@@ -1572,7 +1646,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Ya existe un usuario registrado con ese email y/o telefono ingresado/s"
+                                    "message": "Ya existe un usuario registrado con ese email y/o telefono ingresado/s"
                                 }
                             }
                         }
@@ -1681,7 +1755,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Filtro no permitido"
+                                    "message": "Filtro no permitido"
                                 }
                             }
                         }
@@ -1698,6 +1772,7 @@
                     "Reservas"
                 ],
                 "summary": "Realizar una reserva",
+                "description": "Cada turno dura 30 minutos. Se rechaza si se superpone con otra reserva confirmada del paciente o del profesional (409) o si cae fuera del horario del consultorio del profesional (422). La fecha no admite segundos.",
                 "operationId": "3966e75c6ab3ba2e8dfa6e51f49956cb",
                 "requestBody": {
                     "required": true,
@@ -1726,7 +1801,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No se encontro un profesional con ese id"
+                                    "message": "No se encontro un profesional con ese id"
                                 }
                             }
                         }
@@ -1737,7 +1812,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Este usuario ya tiene una reserva para esa misma fecha"
+                                    "message": "Este usuario ya tiene una reserva para esa misma fecha"
                                 }
                             }
                         }
@@ -1812,7 +1887,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No tienes reservas realizadas"
+                                    "message": "No tienes reservas realizadas"
                                 }
                             }
                         }
@@ -1831,6 +1906,7 @@
                     "Reservas"
                 ],
                 "summary": "Actualizar una reserva",
+                "description": "El admin puede modificar cualquier reserva; el profesional solo las de su agenda. Solo se reprograma una reserva Confirmada. Estados: Confirmada puede pasar a Completada o No asistio (una vez ocurrida) o a Cancelada; Completada y No asistio se pueden corregir entre sí; Cancelada es definitiva.",
                 "operationId": "e1cb3a31364a344f7cb63ce653daa5a7",
                 "parameters": [
                     {
@@ -1869,7 +1945,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "La fecha no puede ser en el pasado"
+                                    "message": "La fecha no puede ser en el pasado"
                                 }
                             }
                         }
@@ -1880,7 +1956,90 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "No se encontro una reserva con ese id"
+                                    "message": "No se encontro una reserva con ese id"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/profesionales/{id}/disponibilidad": {
+            "get": {
+                "tags": [
+                    "Reservas"
+                ],
+                "summary": "Turnos de un día de la agenda de un profesional",
+                "description": "Devuelve los turnos de 30 minutos del horario del consultorio y cuáles están libres. Si quien consulta es paciente, también se marcan ocupados los horarios en que él ya tiene otro turno. No expone quién tiene cada turno.",
+                "operationId": "c9c35cfb8e919e20c64473b30321a1bc",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "fecha",
+                        "in": "query",
+                        "description": "YYYY-MM-DD, entre hoy y 180 días",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Agenda del día",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RespuestaDisponibilidad"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Fecha ausente, mal formada, pasada o demasiado lejana",
+                        "content": {
+                            "application/json": {
+                                "schema": {},
+                                "example": {
+                                    "message": "Los datos ingresados no son válidos.",
+                                    "errors": {
+                                        "fecha": "La fecha no puede ser en el pasado"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "El profesional no existe o está dado de baja",
+                        "content": {
+                            "application/json": {
+                                "schema": {},
+                                "example": {
+                                    "message": "Profesional con identificador '99' no encontrado"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "El profesional no tiene horario de atención cargado",
+                        "content": {
+                            "application/json": {
+                                "schema": {},
+                                "example": {
+                                    "message": "El profesional todavía no tiene un horario de atención cargado"
                                 }
                             }
                         }
@@ -1917,7 +2076,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "EXITO": "Reserva cancelada!"
+                                    "message": "Reserva cancelada!"
                                 }
                             }
                         }
@@ -1928,7 +2087,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Solo se puede cancelar una reserva con Xhs de anticipacion"
+                                    "message": "Solo se puede cancelar una reserva con Xhs de anticipacion"
                                 }
                             }
                         }
@@ -1939,7 +2098,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "La reserva ya fue cancelada!"
+                                    "message": "La reserva ya fue cancelada!"
                                 }
                             }
                         }
@@ -1950,7 +2109,7 @@
                             "application/json": {
                                 "schema": {},
                                 "example": {
-                                    "ERROR": "Error Interno del Servidor!"
+                                    "message": "Error Interno del Servidor!"
                                 }
                             }
                         }
@@ -1991,11 +2150,91 @@
                 },
                 "type": "object"
             },
+            "ErrorAutenticacion": {
+                "description": "Cuerpo de un 401. Si la cuenta esta dada de baja trae code USUARIO_INACTIVO y, si la clinica los configuro, sus datos de contacto para reactivarla.",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "Token invalido o expirado"
+                    },
+                    "code": {
+                        "description": "Presente solo cuando la cuenta esta dada de baja",
+                        "type": "string",
+                        "enum": [
+                            "USUARIO_INACTIVO"
+                        ],
+                        "example": "USUARIO_INACTIVO",
+                        "nullable": true
+                    },
+                    "contacto": {
+                        "description": "Contacto de la clinica. Cada dato es opcional y la clave se omite si no hay ninguno configurado.",
+                        "properties": {
+                            "email": {
+                                "type": "string",
+                                "format": "email",
+                                "example": "soporte@clinica.com"
+                            },
+                            "telefono": {
+                                "type": "string",
+                                "example": "+54 291 450-0000"
+                            },
+                            "horario": {
+                                "type": "string",
+                                "example": "Lunes a viernes de 8 a 18"
+                            }
+                        },
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
             "LoginResponse": {
                 "properties": {
                     "token": {
                         "type": "string",
                         "example": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpZCI6MTAsInJvbCI6IlBhY2llbnRlIn0.firma"
+                    }
+                },
+                "type": "object"
+            },
+            "UsuarioActualResponse": {
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 10
+                    },
+                    "nombre": {
+                        "type": "string",
+                        "example": "Alonso"
+                    },
+                    "apellido": {
+                        "type": "string",
+                        "example": "Martinez"
+                    },
+                    "rol": {
+                        "type": "string",
+                        "example": "Paciente"
+                    },
+                    "email": {
+                        "type": "string",
+                        "example": "aMartinez@gmail.com"
+                    },
+                    "telefono": {
+                        "type": "string",
+                        "example": "1234567890"
+                    },
+                    "activo": {
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "profesion": {
+                        "description": "Solo para profesionales; null en el resto de los roles",
+                        "type": "string",
+                        "example": null,
+                        "nullable": true
                     }
                 },
                 "type": "object"
@@ -2072,8 +2311,17 @@
                         "example": "Santa fe"
                     },
                     "horario": {
+                        "description": "Texto listo para mostrar. Para calcular con los horarios usar horario_apertura y horario_cierre.",
                         "type": "string",
                         "example": "08:00 - 17:00"
+                    },
+                    "horario_apertura": {
+                        "type": "string",
+                        "example": "08:00"
+                    },
+                    "horario_cierre": {
+                        "type": "string",
+                        "example": "17:00"
                     },
                     "idprofesional": {
                         "type": "integer",
@@ -2100,13 +2348,13 @@
             },
             "CrearArchivoNotaRequest": {
                 "required": [
-                    "nombreOriginal",
-                    "nombreSistema",
+                    "nombre_original",
+                    "nombre_sistema",
                     "ruta",
-                    "tipoArchivo",
+                    "tipo_archivo",
                     "tamanio",
-                    "fechaSubida",
-                    "idNota"
+                    "fecha_subida",
+                    "nota_id"
                 ],
                 "properties": {
                     "nombre_original": {
@@ -2127,7 +2375,7 @@
                     },
                     "peso": {
                         "type": "integer",
-                        "example": "204800KB"
+                        "example": 204800
                     },
                     "fecha_subida": {
                         "type": "string",
@@ -2291,13 +2539,11 @@
                     },
                     "email": {
                         "type": "string",
-                        "example": "juanPerez@gmail.com",
-                        "nullable": true
+                        "example": "juanPerez@gmail.com"
                     },
                     "telefono": {
                         "type": "string",
-                        "example": "0118574892",
-                        "nullable": true
+                        "example": "0118574892"
                     },
                     "password": {
                         "type": "string",
@@ -2318,13 +2564,11 @@
                     },
                     "email": {
                         "type": "string",
-                        "example": "aMartinez@gmail.com",
-                        "nullable": true
+                        "example": "aMartinez@gmail.com"
                     },
                     "telefono": {
                         "type": "string",
-                        "example": "1234567890",
-                        "nullable": true
+                        "example": "1234567890"
                     },
                     "activo": {
                         "type": "boolean",
@@ -2397,13 +2641,11 @@
                     },
                     "email": {
                         "type": "string",
-                        "example": "roberFalcao@outlook.com",
-                        "nullable": true
+                        "example": "roberFalcao@outlook.com"
                     },
                     "telefono": {
                         "type": "string",
-                        "example": "0984728910",
-                        "nullable": true
+                        "example": "0984728910"
                     },
                     "password": {
                         "type": "string",
@@ -2428,13 +2670,11 @@
                     },
                     "email": {
                         "type": "string",
-                        "example": "luceroG@outlook.com",
-                        "nullable": true
+                        "example": "luceroG@outlook.com"
                     },
                     "telefono": {
                         "type": "string",
-                        "example": "347586901",
-                        "nullable": true
+                        "example": "347586901"
                     },
                     "activo": {
                         "type": "boolean",
@@ -2534,6 +2774,34 @@
                 },
                 "type": "object"
             },
+            "RespuestaDisponibilidad": {
+                "description": "Agenda de un profesional para un dia. Solo informa horas libres u\nocupadas: nunca quien tiene cada turno.",
+                "properties": {
+                    "fecha": {
+                        "type": "string",
+                        "example": "2026-12-24"
+                    },
+                    "horario_apertura": {
+                        "type": "string",
+                        "example": "08:00"
+                    },
+                    "horario_cierre": {
+                        "type": "string",
+                        "example": "16:00"
+                    },
+                    "duracion_minutos": {
+                        "type": "integer",
+                        "example": 30
+                    },
+                    "turnos": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TurnoDisponible"
+                        }
+                    }
+                },
+                "type": "object"
+            },
             "RespuestaReserva": {
                 "description": "Forma unica de una reserva en la API: los participantes vienen anidados y ya\nresueltos por JOIN, para que el cliente no tenga que pedirlos aparte.",
                 "properties": {
@@ -2557,12 +2825,26 @@
                     }
                 },
                 "type": "object"
+            },
+            "TurnoDisponible": {
+                "properties": {
+                    "hora": {
+                        "description": "Hora de inicio del turno (HH:MM)",
+                        "type": "string",
+                        "example": "09:30"
+                    },
+                    "disponible": {
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "type": "object"
             }
         },
         "securitySchemes": {
             "bearerAuth": {
                 "type": "http",
-                "description": "Ingresa tu token JWT aquí para autenticarte",
+                "description": "Ingresa tu token JWT aquí para autenticarte. Cualquier ruta protegida responde 401 si el token falta, es inválido o venció, y también si la cuenta fue dada de baja: en ese caso el cuerpo trae code USUARIO_INACTIVO y el contacto de la clínica (ver el schema ErrorAutenticacion).",
                 "bearerFormat": "JWT",
                 "scheme": "bearer"
             }

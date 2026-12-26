@@ -13,8 +13,8 @@ class ProfesionalMapper {
             trim($input["nombre"]),
             trim($input["apellido"]),
             trim($input["profesion"]),
-            isset($input["email"]) ? trim($input["email"]) : null,
-            isset($input["telefono"]) ? trim($input["telefono"]) : null,
+            trim($input["email"]),
+            trim($input["telefono"]),
             $input["password"]
         );
     }

@@ -9,13 +9,13 @@ namespace App\Security;
  */
 final class RequestContext {
 
-    private static mixed $usuario = null;
+    private static ?UsuarioAutenticado $usuario = null;
 
-    public static function setUsuario(mixed $usuario): void {
+    public static function setUsuario(UsuarioAutenticado $usuario): void {
         self::$usuario = $usuario;
     }
 
-    public static function usuario(): mixed {
+    public static function usuario(): UsuarioAutenticado {
         if (self::$usuario === null) {
             throw new \LogicException(
                 "No hay usuario autenticado en el contexto: la ruta fue registrada como publica en el router."

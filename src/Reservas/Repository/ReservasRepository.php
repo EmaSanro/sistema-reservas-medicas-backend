@@ -3,8 +3,7 @@
 namespace App\Reservas\Repository;
 
 use App\Auth\Model\Roles;
-use App\Reservas\Exceptions\ReservaAlreadyCancelledException;
-use App\Reservas\Exceptions\ReservaCompletedException;
+use App\Reservas\Exceptions\UsuarioConReservaException;
 use App\Reservas\Model\EstadoReserva;
 use App\Reservas\Model\RecordatorioReserva;
 use App\Reservas\Model\Reserva;
@@ -31,6 +30,9 @@ class ReservasRepository extends Repository
         JOIN profesional p ON p.idprofesional = r.idprofesional
     ";
 
+    /** Las mas recientes primero; el id desempata para que la paginacion sea estable. */
+    private const ORDEN = " ORDER BY r.fecha_reserva DESC, r.id DESC";
+
     protected function getTableName(): string
     {
         return "reservas";
@@ -52,7 +54,7 @@ class ReservasRepository extends Repository
     public function obtenerReservasPorUsuarioId(int $id, string $rol, int $page = 1, int $limit = 10): array
     {
         $columna = ($rol == Roles::PACIENTE) ? "r.idpaciente" : "r.idprofesional";
-        $sql = self::sqlConParticipantes() . " WHERE $columna = :id";
+        $sql = self::sqlConParticipantes() . " WHERE $columna = :id" . self::ORDEN;
 
         return $this->findPaginatedByQueryAs(
             $sql,
@@ -74,6 +76,7 @@ class ReservasRepository extends Repository
         if(!empty($built['where'])) {
             $sql .= " WHERE " . implode(" AND ", $built['where']);
         }
+        $sql .= self::ORDEN;
 
         return $this->findPaginatedByQueryAs(
             $sql,
@@ -94,105 +97,178 @@ class ReservasRepository extends Repository
         return $row === null ? null : ReservaConParticipantes::fromDatabase($row);
     }
 
+    /**
+     * Inserta la reserva solo si el turno sigue libre.
+     *
+     * Chequeo e INSERT van en una misma transaccion, con las filas de los dos
+     * participantes bloqueadas: sin eso, dos requests simultaneos por el mismo
+     * turno pasarian ambos el chequeo y quedaria el profesional con dos
+     * pacientes a la misma hora.
+     *
+     * @throws UsuarioConReservaException si el paciente o el profesional ya
+     *         tienen una reserva confirmada que se pisa con esta
+     */
     public function reservar(Reserva $reserva): Reserva
     {
-        try {
-            $this->db->beginTransaction();
-            $reservar = $this->db->prepare("
-                INSERT INTO reservas(idprofesional, idpaciente, fecha_reserva, estado) 
-                VALUES(:idprofesional,:idpaciente,:fecha_reserva,:estado)
-            ");
-            $reservar->execute([
-                "idprofesional" => $reserva->getIdProfesional(),
-                "idpaciente" => $reserva->getIdPaciente(),
-                "fecha_reserva" => $reserva->getFechaReserva(),
-                "estado" => $reserva->getEstadoReserva()
-            ]);
+        return $this->runInTransaction(function () use ($reserva): Reserva {
+            $this->bloquearAgendas($reserva);
+            $this->asegurarTurnoLibre($reserva);
 
-            $id = $this->db->lastInsertId();
-
-            $this->db->commit();
-            $reserva->setId((int) $id);
-
-            return $reserva;
-        } catch (\Throwable $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            throw $this->translateException($e);
-        }
-    }
-
-    public function actualizarReserva(int $id, Reserva $reserva): Reserva {
-        try {
-            $this->db->beginTransaction();
-
-            $update = $this->db->prepare("
-                UPDATE reservas SET fecha_reserva = :fecha_reserva, estado = :estado
-                WHERE id = :id
-            ");
-            $update->execute([
-                "fecha_reserva" => $reserva->getFechaReserva(),
-                "estado"        => $reserva->getEstadoReserva(),
-                "id"            => $id,
-            ]);
-
-            $this->db->commit();
-            
+            $id = $this->insertAndGetId(
+                "INSERT INTO reservas(idprofesional, idpaciente, fecha_reserva, estado)
+                 VALUES(:idprofesional, :idpaciente, :fecha_reserva, :estado)",
+                [
+                    "idprofesional" => $reserva->getIdProfesional(),
+                    "idpaciente" => $reserva->getIdPaciente(),
+                    "fecha_reserva" => $reserva->getFechaReserva(),
+                    "estado" => $reserva->getEstadoReserva(),
+                ]
+            );
             $reserva->setId($id);
+
             return $reserva;
-        } catch (\Throwable $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            throw $this->translateException($e);
-        }
+        });
     }
 
     /**
-     * Devuelve una reserva CONFIRMADA que ocupe el slot pedido (mismo paciente
-     * o mismo profesional a la misma fecha_reserva), o null si el slot esta libre.
-     * Las reservas canceladas o completadas no bloquean nuevas reservas.
+     * Persiste fecha y estado. Si la reserva queda confirmada vuelve a
+     * verificar, bajo el mismo bloqueo que reservar(), que el turno este libre.
+     *
+     * @throws UsuarioConReservaException
      */
-    public function buscarCoincidencia(int $idPaciente, int $idProfesional, string $fecha): ?Reserva
+    public function actualizarReserva(int $id, Reserva $reserva): Reserva
     {
+        return $this->runInTransaction(function () use ($id, $reserva): Reserva {
+            if ($reserva->estaConfirmada()) {
+                $this->bloquearAgendas($reserva);
+                $this->asegurarTurnoLibre($reserva, $id);
+            }
+
+            // fecha_cancelacion se completa la primera vez que pasa a Cancelada.
+            $this->prepareAndExecute(
+                "UPDATE reservas
+                 SET fecha_reserva = :fecha_reserva,
+                     estado = :estado,
+                     fecha_cancelacion = IF(:es_cancelada, COALESCE(fecha_cancelacion, NOW()), fecha_cancelacion)
+                 WHERE id = :id",
+                [
+                    "fecha_reserva" => $reserva->getFechaReserva(),
+                    "estado" => $reserva->getEstadoReserva(),
+                    "es_cancelada" => (int) ($reserva->getEstadoReserva() === EstadoReserva::CANCELADA),
+                    "id" => $id,
+                ]
+            );
+
+            $reserva->setId($id);
+            return $reserva;
+        });
+    }
+
+    /**
+     * Reserva CONFIRMADA del paciente o del profesional que se pisa con el
+     * turno pedido, o null si esta libre. Dos turnos se pisan cuando sus
+     * inicios estan a menos de la duracion de un turno. Las reservas
+     * canceladas o ya ocurridas no bloquean.
+     *
+     * @param int|null $excluirId la propia reserva, cuando se la esta reprogramando
+     */
+    public function buscarSolapamiento(Reserva $reserva, ?int $excluirId = null): ?Reserva
+    {
+        $duracion = '+' . Reserva::DURACION_MINUTOS . ' minutes';
+        $inicio = $reserva->inicio();
+
         $sql = "SELECT * FROM reservas
                 WHERE (idpaciente = :idpaciente OR idprofesional = :idprofesional)
-                  AND fecha_reserva = :fecha_reserva
                   AND estado = :estado
-                LIMIT 1";
-        return $this->findOneByQuery($sql, [
-            "idpaciente" => $idPaciente,
-            "idprofesional" => $idProfesional,
-            "fecha_reserva" => $fecha,
+                  AND fecha_reserva > :desde
+                  AND fecha_reserva < :hasta";
+        $params = [
+            "idpaciente" => $reserva->getIdPaciente(),
+            "idprofesional" => $reserva->getIdProfesional(),
             "estado" => EstadoReserva::CONFIRMADA,
-        ]);
-    }
+            "desde" => $inicio->modify('-' . Reserva::DURACION_MINUTOS . ' minutes')->format('Y-m-d H:i:s'),
+            "hasta" => $inicio->modify($duracion)->format('Y-m-d H:i:s'),
+        ];
 
-    public function perteneceAlPaciente(int $id, int $idPaciente): Reserva|null
-    {
-        $sql = "SELECT * FROM reservas WHERE id = :id AND idPaciente = :idpaciente";
-        $reserva = $this->findOneByQuery($sql, ["id" => $id, "idpaciente" => $idPaciente]);
-        return $reserva;
-    }
-
-    public function cancelarReserva(Reserva $reserva): void
-    {
-        switch ($reserva->getEstadoReserva()) {
-            case EstadoReserva::CANCELADA:
-                throw new ReservaAlreadyCancelledException("La reserva ya se encuentra cancelada");
-            case EstadoReserva::COMPLETADA:
-                throw new ReservaCompletedException("No se puede cancelar una reserva ya completada");
+        if ($excluirId !== null) {
+            $sql .= " AND id <> :excluir";
+            $params["excluir"] = $excluirId;
         }
 
-        $update = $this->db->prepare("
-            UPDATE reservas SET estado = :estado, fecha_cancelacion = NOW() WHERE id = :id AND estado = :estadoActual AND fecha_reserva > NOW() + INTERVAL 24 HOUR
-        ");
-        $update->execute(["estado" => EstadoReserva::CANCELADA, "id" => $reserva->getId(), "estadoActual" => EstadoReserva::CONFIRMADA]);
+        return $this->findOneByQuery($sql . " LIMIT 1", $params);
+    }
 
-        if($update->rowCount() === 0) {
-            throw new \Exception("No se pudo cancelar la reserva");
+    /**
+     * Reservas confirmadas que empiezan entre $desde y $hasta (exclusivos) y
+     * ocupan la agenda del profesional o, si se indica, del paciente.
+     *
+     * @return list<Reserva>
+     */
+    public function confirmadasEntre(int $idProfesional, ?int $idPaciente, string $desde, string $hasta): array
+    {
+        $participantes = "idprofesional = :idprofesional";
+        $params = [
+            "idprofesional" => $idProfesional,
+            "estado" => EstadoReserva::CONFIRMADA,
+            "desde" => $desde,
+            "hasta" => $hasta,
+        ];
+        if ($idPaciente !== null) {
+            $participantes .= " OR idpaciente = :idpaciente";
+            $params["idpaciente"] = $idPaciente;
         }
+
+        return $this->findByQuery(
+            "SELECT * FROM reservas
+             WHERE ({$participantes})
+               AND estado = :estado
+               AND fecha_reserva > :desde
+               AND fecha_reserva < :hasta",
+            $params
+        );
+    }
+
+    /**
+     * Cancela la reserva si sigue confirmada. Devuelve false si ya no lo
+     * estaba (otro request la modifico primero).
+     */
+    public function cancelarReserva(int $id): bool
+    {
+        return $this->executeQuery(
+            "UPDATE reservas SET estado = :estado, fecha_cancelacion = NOW()
+             WHERE id = :id AND estado = :estadoActual",
+            ["estado" => EstadoReserva::CANCELADA, "id" => $id, "estadoActual" => EstadoReserva::CONFIRMADA]
+        );
+    }
+
+    /**
+     * Bloquea las filas de usuario del paciente y del profesional hasta el
+     * fin de la transaccion, para serializar las escrituras sobre sus agendas.
+     * Siempre en orden de id: dos transacciones que comparten participantes
+     * los bloquean en el mismo orden y no pueden trabarse entre si.
+     */
+    private function bloquearAgendas(Reserva $reserva): void
+    {
+        $ids = [$reserva->getIdPaciente(), $reserva->getIdProfesional()];
+        sort($ids);
+
+        foreach ($ids as $id) {
+            $this->fetchOneRow("SELECT id FROM usuario WHERE id = :id FOR UPDATE", ["id" => $id]);
+        }
+    }
+
+    private function asegurarTurnoLibre(Reserva $reserva, ?int $excluirId = null): void
+    {
+        $conflicto = $this->buscarSolapamiento($reserva, $excluirId);
+        if ($conflicto === null) {
+            return;
+        }
+
+        throw new UsuarioConReservaException(
+            $conflicto->getIdPaciente() === $reserva->getIdPaciente()
+                ? "El paciente ya tiene una reserva que se superpone con ese horario"
+                : "El profesional ya tiene una reserva que se superpone con ese horario"
+        );
     }
 
     /**

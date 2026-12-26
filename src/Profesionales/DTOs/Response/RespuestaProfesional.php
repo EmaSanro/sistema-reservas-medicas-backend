@@ -12,9 +12,9 @@ class RespuestaProfesional {
     #[OA\Property(example: "Pediatra")]
     public readonly string $profesion;
     #[OA\Property(example: "luceroG@outlook.com")]
-    public readonly string|null $email;
+    public readonly string $email;
     #[OA\Property(example: "347586901")]
-    public readonly string|null $telefono;
+    public readonly string $telefono;
     #[OA\Property(example: "true")]
     public readonly bool $activo;
     #[OA\Property(example: "Cambio de hospital")]
@@ -22,12 +22,12 @@ class RespuestaProfesional {
     #[OA\Property(example: "2026-03-1 08:00:13")]
     public readonly string|null $fecha_baja;
 
-    public function __construct(int $id, string $nombreCompleto, string $profesion, string|null $email, string|null $telefono, bool $activo, string|null $motivo_baja, string|null $fecha_baja) {
+    public function __construct(int $id, string $nombreCompleto, string $profesion, string $email, string $telefono, bool $activo, string|null $motivo_baja, string|null $fecha_baja) {
         $this->id = $id;
         $this->nombre = $nombreCompleto;
         $this->profesion = $profesion;
-        $this->email = $email ?? null;
-        $this->telefono = $telefono ?? null;
+        $this->email = $email;
+        $this->telefono = $telefono;
         $this->activo = $activo;
         $this->motivo_baja = $motivo_baja ?? null;
         $this->fecha_baja = $fecha_baja ?? null;

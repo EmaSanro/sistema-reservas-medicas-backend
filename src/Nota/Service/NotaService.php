@@ -1,6 +1,7 @@
 <?php
 namespace App\Nota\Service;
 
+use App\Security\UsuarioAutenticado;
 use App\Auth\Exceptions\ForbiddenException;
 use App\Nota\DTOs\Request\ActualizarNotaRequest;
 use App\Nota\DTOs\Request\CrearNotaRequest;
@@ -14,9 +15,12 @@ use App\Nota\Repository\NotaRepository;
 use App\Reservas\Exceptions\ReservaNotFoundException;
 use App\Reservas\Model\Reserva;
 use App\Reservas\Repository\ReservasRepository;
+use App\Shared\Exceptions\AppException;
 use Throwable;
 
 class NotaService {
+
+    private const MAX_ADJUNTOS_POR_SOLICITUD = 10;
 
     public function __construct(
         private NotaRepository $repo,
@@ -24,13 +28,13 @@ class NotaService {
         private ArchivoNotaService $archivoService,
     ) {}
 
-    public function obtenerNotaPorId(int $id, mixed $usuario): RespuestaNota {
+    public function obtenerNotaPorId(int $id, UsuarioAutenticado $usuario): RespuestaNota {
         $nota = $this->validarPermisoNota($id, $usuario);
         $adjuntos = $this->archivoService->obtenerPorNotaId($id);
         return NotaMapper::toResponse($nota, $adjuntos);
     }
 
-    public function crearNota(CrearNotaRequest $request, array $archivos, mixed $usuario): ResultadoMutacionNota {
+    public function crearNota(CrearNotaRequest $request, array $archivos, UsuarioAutenticado $usuario): ResultadoMutacionNota {
         $nota = NotaMapper::fromRequestCrear($request);
 
         /** @var Reserva|null $reserva */
@@ -38,7 +42,7 @@ class NotaService {
         if (!$reserva) {
             throw new ReservaNotFoundException($nota->getReservaId());
         }
-        if ($usuario->id != $reserva->getIdProfesional()) {
+        if ($usuario->id !== $reserva->getIdProfesional()) {
             throw new ForbiddenException("No tienes permisos de crear notas en una reserva ajena!");
         }
 
@@ -52,7 +56,7 @@ class NotaService {
         );
     }
 
-    public function actualizarNota(int $id, ActualizarNotaRequest $request, mixed $usuario, array $archivos): ResultadoMutacionNota {
+    public function actualizarNota(int $id, ActualizarNotaRequest $request, UsuarioAutenticado $usuario, array $archivos): ResultadoMutacionNota {
         $nota = $this->validarPermisoNota($id, $usuario);
 
         NotaMapper::aplicarActualizacion($nota, $request);
@@ -78,8 +82,13 @@ class NotaService {
         $guardados = [];
         $fallidos = [];
 
-        foreach ($archivos as $archivo) {
-            $nombre = $archivo['name'] ?? 'archivo_sin_nombre';
+        foreach (array_values($archivos) as $posicion => $archivo) {
+            $nombre = ArchivoNotaService::sanitizarNombre((string) ($archivo['name'] ?? ''));
+
+            if ($posicion >= self::MAX_ADJUNTOS_POR_SOLICITUD) {
+                $fallidos[] = new AdjuntoFallidoInfo($nombre, "Se superó el máximo de " . self::MAX_ADJUNTOS_POR_SOLICITUD . " archivos por solicitud");
+                continue;
+            }
 
             if (($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
                 $fallidos[] = new AdjuntoFallidoInfo($nombre, $this->mensajeErrorSubida($archivo['error'] ?? UPLOAD_ERR_NO_FILE));
@@ -88,8 +97,13 @@ class NotaService {
 
             try {
                 $guardados[] = $this->archivoService->guardarArchivo($notaId, $archivo);
+            } catch (AppException $e) {
+                $fallidos[] = new AdjuntoFallidoInfo($nombre, $e->getSafeMessage());
             } catch (Throwable $e) {
-                $fallidos[] = new AdjuntoFallidoInfo($nombre, $e->getMessage());
+                // El detalle de un error inesperado (SQL, rutas del servidor)
+                // va al log; al cliente solo le llega un motivo generico.
+                error_log("Error guardando adjunto de la nota {$notaId}: " . get_class($e) . ": {$e->getMessage()}");
+                $fallidos[] = new AdjuntoFallidoInfo($nombre, "No se pudo guardar el archivo");
             }
         }
 
@@ -108,7 +122,7 @@ class NotaService {
         };
     }
 
-    private function validarPermisoNota(int $notaId, mixed $usuario): Nota {
+    private function validarPermisoNota(int $notaId, UsuarioAutenticado $usuario): Nota {
         /** @var Nota|null $nota */
         $nota = $this->repo->findById($notaId);
         if (!$nota) {
@@ -121,7 +135,7 @@ class NotaService {
             throw new ReservaNotFoundException($nota->getReservaId());
         }
 
-        if ($reserva->getIdProfesional() != $usuario->id) {
+        if ($reserva->getIdProfesional() !== $usuario->id) {
             throw new ForbiddenException("No tienes permisos sobre esta nota");
         }
 

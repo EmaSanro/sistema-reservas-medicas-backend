@@ -1,11 +1,11 @@
 <?php
 namespace App\Pacientes\Exceptions;
 
-use App\Shared\Exceptions\NotFoundException;
+use App\Auth\Exceptions\UsuarioNotFoundException;
 
-class PacienteNotFoundException extends NotFoundException {
+class PacienteNotFoundException extends UsuarioNotFoundException {
     public function __construct(mixed $identificador)
     {
-        parent::__construct("Paciente", $identificador);
+        parent::__construct($identificador, "Paciente");
     }
 }
