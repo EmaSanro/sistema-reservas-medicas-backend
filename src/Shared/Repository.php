@@ -10,12 +10,12 @@ use PDOStatement;
 use Throwable;
 
 abstract class Repository {
-    protected PDO $db;
-    private const int MYSQL_DUPLICATED_CODE_ERROR = 1062;
-
-    public function __construct() {
-        $this->db = Database::getConnection();
+    /** Se conecta recien al usarla: una ruta inexistente o la documentacion no necesitan la base. */
+    protected PDO $db {
+        get => Database::getConnection();
     }
+
+    private const int MYSQL_DUPLICATED_CODE_ERROR = 1062;
 
     abstract protected function getTableName(): string;
 
