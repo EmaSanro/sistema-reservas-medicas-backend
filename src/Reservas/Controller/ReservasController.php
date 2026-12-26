@@ -184,6 +184,48 @@ class ReservasController extends BaseController {
             ErrorMiddleware::handleException($e);
         }
     }
+    #[OA\Get(
+        path: "/profesionales/{id}/disponibilidad",
+        summary: "Turnos de un día de la agenda de un profesional",
+        description: "Devuelve los turnos de 30 minutos del horario del consultorio y cuáles están libres. Si quien consulta es paciente, también se marcan ocupados los horarios en que él ya tiene otro turno. No expone quién tiene cada turno.",
+        tags: ["Reservas"],
+        security: [ ["bearerAuth" => []] ]
+    )]
+    #[OA\Parameter(name: "id", in: "path", required: true, schema: new OA\Schema(type: "integer"))]
+    #[OA\Parameter(name: "fecha", in: "query", required: true, description: "YYYY-MM-DD, entre hoy y 180 días", schema: new OA\Schema(type: "string", format: "date"))]
+    #[OA\Response(
+        response: 200,
+        description: "Agenda del día",
+        content: new OA\JsonContent(ref: "#/components/schemas/RespuestaDisponibilidad")
+    )]
+    #[OA\Response(
+        response: 400,
+        description: "Fecha ausente, mal formada, pasada o demasiado lejana",
+        content: new OA\JsonContent(example: ["message" => "Los datos ingresados no son válidos.", "errors" => ["fecha" => "La fecha no puede ser en el pasado"]])
+    )]
+    #[OA\Response(
+        response: 404,
+        description: "El profesional no existe o está dado de baja",
+        content: new OA\JsonContent(example: ["message" => "Profesional con identificador '99' no encontrado"])
+    )]
+    #[OA\Response(
+        response: 422,
+        description: "El profesional no tiene horario de atención cargado",
+        content: new OA\JsonContent(example: ["message" => "El profesional todavía no tiene un horario de atención cargado"])
+    )]
+    public function disponibilidad(string $id) {
+        try {
+            ReservaValidator::validarID($id);
+            ReservaValidator::validarConsultaDisponibilidad($_GET);
+
+            $agenda = $this->service->disponibilidad((int) $id, $_GET["fecha"], $this->usuarioAutenticado());
+
+            return $this->jsonResponse(200, $agenda);
+        } catch (\Throwable $e) {
+            ErrorMiddleware::handleException($e);
+        }
+    }
+
     #[OA\Put(
         path: "/reservas/cancelar/{id}",
         summary: "Cancelar una reserva",

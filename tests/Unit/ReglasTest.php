@@ -115,6 +115,19 @@ final class ReglasTest extends TestCase
         $this->assertNotNull($regla(['2099-01-01 10:00:00']));
     }
 
+    public function testFechaDesdeHoy(): void
+    {
+        $regla = Reglas::fechaDesdeHoy(180);
+
+        $this->assertNull($regla(date('Y-m-d')), 'hoy');
+        $this->assertNull($regla(date('Y-m-d', strtotime('+180 days'))));
+        $this->assertNotNull($regla(date('Y-m-d', strtotime('+181 days'))));
+        $this->assertNotNull($regla(date('Y-m-d', strtotime('-1 day'))));
+        $this->assertNotNull($regla('2099-02-31'));
+        $this->assertNotNull($regla('2026-12-24 10:00'));
+        $this->assertNotNull($regla(['2026-12-24']));
+    }
+
     public function testEnteroPositivoYEnLista(): void
     {
         $this->assertNull(Reglas::enteroPositivo()(7));

@@ -124,6 +124,26 @@ final class Reglas {
     }
 
     /**
+     * Fecha 'Y-m-d' entre hoy y hoy + $diasMaximos, ambos incluidos.
+     */
+    public static function fechaDesdeHoy(int $diasMaximos): Closure {
+        return static function (mixed $valor) use ($diasMaximos): ?string {
+            $fecha = self::parsearFecha($valor);
+            if ($fecha === null) {
+                return "La fecha debe tener el formato 'Y-m-d'";
+            }
+            $hoy = new DateTimeImmutable('today');
+            if ($fecha < $hoy) {
+                return "La fecha no puede ser en el pasado";
+            }
+            if ($fecha > $hoy->modify("+{$diasMaximos} days")) {
+                return "La fecha no puede estar a más de {$diasMaximos} días";
+            }
+            return null;
+        };
+    }
+
+    /**
      * @param list<string> $permitidos
      */
     public static function enLista(array $permitidos): Closure {
@@ -139,6 +159,15 @@ final class Reglas {
         }
         $hora = DateTimeImmutable::createFromFormat('!H:i', $valor);
         return $hora !== false && $hora->format('H:i') === $valor;
+    }
+
+    /** Fecha sin hora, con el mismo parseo estricto que parsearFechaHora(). */
+    public static function parsearFecha(mixed $valor): ?DateTimeImmutable {
+        if (!is_string($valor)) {
+            return null;
+        }
+        $fecha = DateTimeImmutable::createFromFormat('!Y-m-d', $valor);
+        return $fecha !== false && $fecha->format('Y-m-d') === $valor ? $fecha : null;
     }
 
     /**

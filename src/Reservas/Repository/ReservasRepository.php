@@ -199,6 +199,36 @@ class ReservasRepository extends Repository
     }
 
     /**
+     * Reservas confirmadas que empiezan entre $desde y $hasta (exclusivos) y
+     * ocupan la agenda del profesional o, si se indica, del paciente.
+     *
+     * @return list<Reserva>
+     */
+    public function confirmadasEntre(int $idProfesional, ?int $idPaciente, string $desde, string $hasta): array
+    {
+        $participantes = "idprofesional = :idprofesional";
+        $params = [
+            "idprofesional" => $idProfesional,
+            "estado" => EstadoReserva::CONFIRMADA,
+            "desde" => $desde,
+            "hasta" => $hasta,
+        ];
+        if ($idPaciente !== null) {
+            $participantes .= " OR idpaciente = :idpaciente";
+            $params["idpaciente"] = $idPaciente;
+        }
+
+        return $this->findByQuery(
+            "SELECT * FROM reservas
+             WHERE ({$participantes})
+               AND estado = :estado
+               AND fecha_reserva > :desde
+               AND fecha_reserva < :hasta",
+            $params
+        );
+    }
+
+    /**
      * Cancela la reserva si sigue confirmada. Devuelve false si ya no lo
      * estaba (otro request la modifico primero).
      */

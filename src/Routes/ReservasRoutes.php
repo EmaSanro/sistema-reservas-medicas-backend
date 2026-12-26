@@ -17,3 +17,4 @@ $router->get("/api/reservas/mis-reservas", [$reservasController, "obtenerReserva
 $router->post("/api/reservas", [$reservasController, "reservar"], [Roles::PACIENTE]);
 $router->patch("/api/reservas/:id", [$reservasController, "actualizarReserva"], [Roles::ADMIN, Roles::PROFESIONAL]);
 $router->put("/api/reservas/cancelar/:id", [$reservasController, "cancelarReserva"], [Roles::PACIENTE]);
+$router->get("/api/profesionales/:id/disponibilidad", [$reservasController, "disponibilidad"], []);

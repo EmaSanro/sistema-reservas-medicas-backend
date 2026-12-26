@@ -7,10 +7,13 @@ use App\Profesionales\Exceptions\ProfesionalNotFoundException;
 use App\Profesionales\Repository\ProfesionalesRepository;
 use App\Reservas\DTOs\Request\ActualizarReservaRequest;
 use App\Reservas\DTOs\Request\CrearReservaRequest;
+use App\Reservas\DTOs\Response\RespuestaDisponibilidad;
 use App\Reservas\DTOs\Response\RespuestaReserva;
+use App\Reservas\DTOs\Response\TurnoDisponible;
 use App\Reservas\Exceptions\ReservaAlreadyCancelledException;
 use App\Reservas\Exceptions\ReservaNotFoundException;
 use App\Reservas\Mapper\ReservaMapper;
+use App\Reservas\Model\CalculadoraTurnos;
 use App\Reservas\Model\Reserva;
 use App\Reservas\Repository\ReservasRepository;
 use App\Security\UsuarioAutenticado;
@@ -92,6 +95,48 @@ class ReservasService {
         if(!$this->repo->cancelarReserva($idReserva)) {
             throw new ReservaAlreadyCancelledException();
         }
+    }
+
+    /**
+     * Turnos de un dia de la agenda del profesional, marcando cuales se pueden
+     * reservar. Si quien consulta es paciente, tambien se descuentan los
+     * horarios en que el ya tiene otro turno.
+     */
+    public function disponibilidad(int $idProfesional, string $fecha, UsuarioAutenticado $usuario): RespuestaDisponibilidad {
+        if(!$this->profesionalesRepo->existePorId($idProfesional)) {
+            throw new ProfesionalNotFoundException($idProfesional);
+        }
+
+        $consultorio = $this->consultorioRepo->obtenerPorProfesional($idProfesional);
+        if($consultorio === null) {
+            throw new BusinessValidationException("El profesional todavía no tiene un horario de atención cargado");
+        }
+
+        // Desde media duracion antes de medianoche: una reserva que empieza el
+        // dia anterior tambien puede pisar el primer turno.
+        $inicioDelDia = new DateTimeImmutable($fecha);
+        $ocupadas = $this->repo->confirmadasEntre(
+            $idProfesional,
+            $usuario->esPaciente() ? $usuario->id : null,
+            $inicioDelDia->modify('-' . Reserva::DURACION_MINUTOS . ' minutes')->format('Y-m-d H:i:s'),
+            $inicioDelDia->modify('+1 day')->format('Y-m-d H:i:s')
+        );
+
+        $turnos = CalculadoraTurnos::turnosDelDia(
+            $fecha,
+            $consultorio->getHorarioApertura(),
+            $consultorio->getHorarioCierre(),
+            $ocupadas,
+            new DateTimeImmutable()
+        );
+
+        return new RespuestaDisponibilidad(
+            $fecha,
+            $consultorio->getHorarioApertura(),
+            $consultorio->getHorarioCierre(),
+            Reserva::DURACION_MINUTOS,
+            array_map(static fn(array $turno) => new TurnoDisponible($turno["hora"], $turno["disponible"]), $turnos)
+        );
     }
 
     /**
