@@ -6,7 +6,7 @@ use App\Security\RequestContext;
 use App\Security\UsuarioAutenticado;
 use App\Shared\Exceptions\InvalidRequestBodyException;
 use OpenApi\Attributes as OA;
-#[OA\Info(version: "1.0.0", title: "API Reservas medicas", description: "API para gestionar las reservas medicas")]
+#[OA\Info(version: "2.0.0", title: "API Reservas medicas", description: "API para gestionar las reservas medicas")]
 #[OA\Server(url: "/api", description: "Prefijo comun de todas las rutas del router")]
 #[OA\SecurityScheme(
     securityScheme: "bearerAuth",
